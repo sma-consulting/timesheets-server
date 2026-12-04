@@ -79,6 +79,16 @@ namespace sma.plan
 				new("projects.paidTimeOffNotDeletable", "The paid hours off project can't be deleted: everyone's leave and holidays are logged to it.");
 		}
 
+		// PDF layouts from the pdfme Designer (PdfTemplateFunctions).
+		internal static class PdfTemplates
+		{
+			public static readonly ApiError NameInvalid =
+				new("pdfTemplates.nameInvalid", "A template's name is lower-case letters, digits and dashes.");
+
+			public static readonly ApiError TemplateInvalid =
+				new("pdfTemplates.templateInvalid", "The template is missing or isn't a pdfme template.");
+		}
+
 		internal static class Holidays
 		{
 			public static readonly ApiError DateRequired =

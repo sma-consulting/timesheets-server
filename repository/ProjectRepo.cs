@@ -67,5 +67,18 @@ namespace sma.plan
 			var filter = Builders<Project>.Filter.In(p => p.RateListId, ValidIds(new[] { rateListId }));
 			return DBCollection.CountDocuments(filter);
 		}
+
+		public List<Project> GetInvoiceTemplateUse()
+		{
+			var filter = Builders<Project>.Filter.Ne(p => p.InvoiceTemplateId, null);
+			var projection = Builders<Project>.Projection.Include(p => p.InvoiceTemplateId);
+			return DBCollection.Find(filter).Project<Project>(projection).ToList();
+		}
+
+		public long ClearInvoiceTemplate(string templateId)
+		{
+			var filter = Builders<Project>.Filter.In(p => p.InvoiceTemplateId, ValidIds(new[] { templateId }));
+			return DBCollection.UpdateMany(filter, Builders<Project>.Update.Set(p => p.InvoiceTemplateId, null)).ModifiedCount;
+		}
 	}
 }

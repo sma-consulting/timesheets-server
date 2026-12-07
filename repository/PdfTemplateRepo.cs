@@ -1,31 +1,38 @@
 using MongoDB.Driver;
+using System.Collections.Generic;
 
 namespace sma.plan
 {
 	internal class PdfTemplateRepo : DatabaseRepo<PdfTemplate>, IPdfTemplateRepo
 	{
-		public PdfTemplate GetByName(string name)
+		public List<PdfTemplate> GetByType(string type)
 		{
-			var filter = Builders<PdfTemplate>.Filter.Eq(t => t.Name, name);
-			return DBCollection.Find(filter).FirstOrDefault();
+			var filter = Builders<PdfTemplate>.Filter.Eq(t => t.Type, type);
+			var withoutJson = Builders<PdfTemplate>.Projection.Exclude(t => t.TemplateJson);
+			return DBCollection.Find(filter).Project<PdfTemplate>(withoutJson).SortBy(t => t.Name).ToList();
 		}
 
-		public PdfTemplate Save(PdfTemplate template)
+		public bool NameTaken(string type, string name, string exceptId)
 		{
-			PdfTemplate stored = GetByName(template.Name);
-			if (stored == null)
+			var f = Builders<PdfTemplate>.Filter;
+			var filter = f.Eq(t => t.Type, type) & TextIs(t => t.Name, name);
+			if (!string.IsNullOrWhiteSpace(exceptId))
 			{
-				template.Id = null;
-				return Create(template);
+				filter &= f.Ne(t => t.Id, exceptId);
 			}
-			template.Id = stored.Id;
-			return Update(template).Item2;
+			return DBCollection.CountDocuments(filter, new CountOptions { Limit = 1 }) > 0;
 		}
 
-		public void DeleteByName(string name)
+		// The others first, so for a moment there may be none, never two.
+		public void SetDefault(string id, string type)
 		{
-			var filter = Builders<PdfTemplate>.Filter.Eq(t => t.Name, name);
-			DBCollection.DeleteMany(filter);
+			var f = Builders<PdfTemplate>.Filter;
+			DBCollection.UpdateMany(
+				f.Eq(t => t.Type, type) & f.Ne(t => t.Id, id),
+				Builders<PdfTemplate>.Update.Set(t => t.IsDefault, false));
+			DBCollection.UpdateOne(
+				f.Eq(t => t.Id, id),
+				Builders<PdfTemplate>.Update.Set(t => t.IsDefault, true));
 		}
 	}
 }

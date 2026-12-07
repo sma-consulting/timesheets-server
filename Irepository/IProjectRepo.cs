@@ -43,5 +43,12 @@ namespace sma.plan
 
 		// How many projects use the rate list.
 		long CountByRateList(string rateListId);
+
+		// The projects that chose an invoice template: only their template.
+		List<Project> GetInvoiceTemplateUse();
+
+		// Sets every project using the invoice template back to the default.
+		// Returns how many there were.
+		long ClearInvoiceTemplate(string templateId);
 	}
 }

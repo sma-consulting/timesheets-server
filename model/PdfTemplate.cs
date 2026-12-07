@@ -4,16 +4,33 @@ using System;
 
 namespace sma.plan
 {
-	// A PDF layout admins edit with the pdfme Designer, by name ("invoice").
+	// A PDF layout admins edit with the pdfme Designer. Each has a type - the
+	// kind of document it lays out, "invoice" for now - and a name to choose it
+	// by. Projects pick the invoice template their PDFs use
+	// (Project.InvoiceTemplateId); a project without one uses its type's
+	// default (IsDefault, at most one per type), and without a default the
+	// page's built-in layout applies.
+	//
 	// The template is pdfme's own JSON, kept as text: the server only stores
 	// it, and its shape is pdfme's to change. The API sends and receives it as
-	// a JSON object (PdfTemplateFunctions), so the page never sees the text.
-	// Without one, the page uses its built-in layout.
+	// a JSON object (PdfTemplateFunctions).
 	internal class PdfTemplate : GeneralModel
 	{
+		public const string TypeInvoice = "invoice";
+
+		public static readonly string[] Types = { TypeInvoice };
+
+		public const int MaxNameLength = 80;
+
 		public string Name { get; set; }
 
+		// One of Types.
+		public string Type { get; set; }
+
 		public string TemplateJson { get; set; }
+
+		// Its type's default. PdfTemplateRepo.SetDefault keeps it to one.
+		public bool IsDefault { get; set; }
 
 		public DateTime? UpdatedAt { get; set; }
 

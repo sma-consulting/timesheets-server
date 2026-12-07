@@ -82,11 +82,24 @@ namespace sma.plan
 		// PDF layouts from the pdfme Designer (PdfTemplateFunctions).
 		internal static class PdfTemplates
 		{
-			public static readonly ApiError NameInvalid =
-				new("pdfTemplates.nameInvalid", "A template's name is lower-case letters, digits and dashes.");
+			public static readonly ApiError NameRequired =
+				new("pdfTemplates.nameRequired", "A template name is required.");
+
+			public static readonly ApiError NameTooLong =
+				new("pdfTemplates.nameTooLong", $"A template name can be at most {PdfTemplate.MaxNameLength} characters.",
+					new { max = PdfTemplate.MaxNameLength });
+
+			public static ApiError NameTaken(string name) =>
+				new("pdfTemplates.nameTaken", $"There's already a template called {name}.", new { name });
+
+			public static readonly ApiError TypeInvalid =
+				new("pdfTemplates.typeInvalid", "That isn't a kind of template the app has.");
 
 			public static readonly ApiError TemplateInvalid =
 				new("pdfTemplates.templateInvalid", "The template is missing or isn't a pdfme template.");
+
+			public static readonly ApiError NotFound =
+				new("pdfTemplates.notFound", "That template no longer exists.");
 		}
 
 		internal static class Holidays

@@ -36,8 +36,10 @@ namespace sma.plan
 		// The invoice page itself; always included.
 		public const string KindInfo = "info";
 
-		// Later phases, one at a time.
+		// The direct labour breakdown: hours by task and person.
 		public const string KindDetails = "details";
+
+		// Later phases, one at a time.
 		public const string KindProgress = "progress";
 		public const string KindExpenses = "expenses";
 		public const string KindOther = "other";
@@ -50,6 +52,7 @@ namespace sma.plan
 		public static readonly Dictionary<string, string> TemplateTypes = new()
 		{
 			[KindInfo] = PdfTemplate.TypeInvoice,
+			[KindDetails] = PdfTemplate.TypeDetails,
 		};
 
 		// One of Kinds.

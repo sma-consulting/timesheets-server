@@ -5,8 +5,9 @@ using System;
 namespace sma.plan
 {
 	// A PDF layout admins edit with the pdfme Designer. Each has a type - the
-	// kind of document it lays out, "invoice" for now - and a name to choose it
-	// by. Invoice packages pick the template each of their sections uses
+	// kind of document it lays out: "invoice" for the invoice page, "details"
+	// for the direct labour breakdown - and a name to choose it by. Invoice
+	// packages pick the template each of their sections uses
 	// (InvoicePackageSection.TemplateId); a section without one uses its
 	// type's default (IsDefault, at most one per type), and without a default
 	// the page's built-in layout applies.
@@ -18,7 +19,11 @@ namespace sma.plan
 	{
 		public const string TypeInvoice = "invoice";
 
-		public static readonly string[] Types = { TypeInvoice };
+		// The direct labour breakdown after the invoice page: hours by task and
+		// person, one per project on the invoice.
+		public const string TypeDetails = "details";
+
+		public static readonly string[] Types = { TypeInvoice, TypeDetails };
 
 		public const int MaxNameLength = 80;
 

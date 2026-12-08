@@ -1,0 +1,65 @@
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Attributes;
+using System;
+using System.Collections.Generic;
+
+namespace sma.plan
+{
+	// A named setup for a project's invoice PDF (e.g. "AECom Invoice"): the
+	// PDF's sections, in order, each included or not and with the template it
+	// is laid out with. Projects pick one (Project.InvoicePackageId); a project
+	// without one uses the default package (IsDefault, at most one), and
+	// without a default the page's built-in package applies ($ info only).
+	internal class InvoicePackage : GeneralModel
+	{
+		public const int MaxNameLength = 80;
+
+		public string Name { get; set; }
+
+		// In the order they appear in the PDF. Each kind at most once, and
+		// always the $ info section, included (InvoicePackageFunctions).
+		public List<InvoicePackageSection> Sections { get; set; } = new();
+
+		// The default package. InvoicePackageRepo.SetDefault keeps it to one.
+		public bool IsDefault { get; set; }
+
+		public DateTime? UpdatedAt { get; set; }
+
+		// The User who last saved it.
+		[BsonRepresentation(BsonType.ObjectId)]
+		public string UpdatedBy { get; set; }
+	}
+
+	// One section of an invoice package's PDF.
+	internal class InvoicePackageSection
+	{
+		// The invoice page itself; always included.
+		public const string KindInfo = "info";
+
+		// Later phases, one at a time.
+		public const string KindDetails = "details";
+		public const string KindProgress = "progress";
+		public const string KindExpenses = "expenses";
+		public const string KindOther = "other";
+
+		public static readonly string[] Kinds = { KindInfo, KindDetails, KindProgress, KindExpenses, KindOther };
+
+		// The template type each kind is laid out with (PdfTemplate.Type).
+		// Kinds not listed have no templates yet, so their TemplateId stays
+		// null.
+		public static readonly Dictionary<string, string> TemplateTypes = new()
+		{
+			[KindInfo] = PdfTemplate.TypeInvoice,
+		};
+
+		// One of Kinds.
+		public string Kind { get; set; }
+
+		public bool Included { get; set; }
+
+		// The PdfTemplate it's laid out with; null for its type's default.
+		// Deleting the template sets it back to null (PdfTemplateFunctions).
+		[BsonRepresentation(BsonType.ObjectId)]
+		public string TemplateId { get; set; }
+	}
+}

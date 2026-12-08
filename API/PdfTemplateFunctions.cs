@@ -18,24 +18,24 @@ namespace sma.plan
 	internal class PdfTemplateFunctions : RequestHandler
 	{
 		private readonly IPdfTemplateRepo _templateRepo;
-		private readonly IProjectRepo _projectRepo;
+		private readonly IInvoicePackageRepo _packageRepo;
 		private readonly IUserRepo _userRepo;
 		private readonly ISecurityService _securityService;
 
 		public PdfTemplateFunctions(
 			IPdfTemplateRepo templateRepo,
-			IProjectRepo projectRepo,
+			IInvoicePackageRepo packageRepo,
 			IUserRepo userRepo,
 			ISecurityService securityService)
 		{
 			_templateRepo = templateRepo;
-			_projectRepo = projectRepo;
+			_packageRepo = packageRepo;
 			_userRepo = userRepo;
 			_securityService = securityService;
 		}
 
 		// A type's templates (?type=invoice) by name, without their JSON: for
-		// choosing one. Each says how many projects use it.
+		// choosing one. Each says how many invoice packages use it.
 		[Allow(Role.SignedIn)]
 		[Function("GetPdfTemplates")]
 		public async Task<IActionResult> RunGetPdfTemplates(
@@ -50,12 +50,8 @@ namespace sma.plan
 			return Ok(
 				() =>
 				{
-					// Projects choose invoice templates; other types aren't chosen yet.
-					Dictionary<string, int> use = type == PdfTemplate.TypeInvoice
-						? _projectRepo.GetInvoiceTemplateUse()
-							.GroupBy(p => p.InvoiceTemplateId)
-							.ToDictionary(g => g.Key, g => g.Count())
-						: new Dictionary<string, int>();
+					// Packages pick templates; a package counts once per template.
+					Dictionary<string, int> use = _packageRepo.GetTemplateUse();
 					Dictionary<string, string> names = new();
 					return _templateRepo.GetByType(type)
 						.Select(t => Describe(t, use.GetValueOrDefault(t.Id), names))
@@ -172,7 +168,8 @@ namespace sma.plan
 				});
 		}
 
-		// Deletes a template. Projects that used it go back to the default.
+		// Deletes a template. Package sections that used it go back to their
+		// default template.
 		[Allow(Role.Admin)]
 		[Function("DeletePdfTemplate")]
 		public async Task<IActionResult> RunDeletePdfTemplate(
@@ -188,11 +185,9 @@ namespace sma.plan
 			return Ok(
 				() =>
 				{
-					long projects = template.Type == PdfTemplate.TypeInvoice
-						? _projectRepo.ClearInvoiceTemplate(id)
-						: 0;
+					long packages = _packageRepo.ClearTemplate(id);
 					_templateRepo.Delete(id);
-					return new { deletedPdfTemplate = id, projectsReset = projects };
+					return new { deletedPdfTemplate = id, packagesReset = packages };
 				},
 				(r) => r);
 		}
@@ -272,9 +267,9 @@ namespace sma.plan
 		}
 
 		// A template as the page gets it: pdfme's JSON as an object (when it was
-		// read), who saved it last by name, and - in lists - how many projects
-		// use it. `names` saves looking the same person up twice in a list.
-		private object Describe(PdfTemplate template, int? projectCount = null, Dictionary<string, string> names = null)
+		// read), who saved it last by name, and - in lists - how many invoice
+		// packages use it. `names` saves looking the same person up twice in a list.
+		private object Describe(PdfTemplate template, int? packageCount = null, Dictionary<string, string> names = null)
 		{
 			names ??= new Dictionary<string, string>();
 			string updatedBy = template.UpdatedBy ?? "";
@@ -293,7 +288,7 @@ namespace sma.plan
 				updatedAt = template.UpdatedAt,
 				updatedBy = template.UpdatedBy,
 				updatedByName,
-				projectCount,
+				packageCount,
 			};
 		}
 

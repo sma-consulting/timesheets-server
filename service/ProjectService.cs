@@ -15,7 +15,7 @@ namespace sma.plan
 		private IProjectAssignmentRepo _assignmentRepo;
 		private ITeamMemberRepo _teamMemberRepo;
 		private IProjectRoleRepo _roleRepo;
-		private IPdfTemplateRepo _templateRepo;
+		private IInvoicePackageRepo _packageRepo;
 
 		public ProjectService(
 			IProjectRepo repo,
@@ -23,14 +23,14 @@ namespace sma.plan
 			IProjectAssignmentRepo assignmentRepo,
 			ITeamMemberRepo teamMemberRepo,
 			IProjectRoleRepo roleRepo,
-			IPdfTemplateRepo templateRepo)
+			IInvoicePackageRepo packageRepo)
 		{
 			_repo = repo;
 			_securityService = securityService;
 			_assignmentRepo = assignmentRepo;
 			_teamMemberRepo = teamMemberRepo;
 			_roleRepo = roleRepo;
-			_templateRepo = templateRepo;
+			_packageRepo = packageRepo;
 		}
 
 		// Visibility is project-level even though assignments are made against
@@ -156,15 +156,14 @@ namespace sma.plan
 				return "Status must be In process, Finished, Cancelled or SMA.";
 			}
 
-			// Null is the default template. One that's been deleted since the
+			// Null is the default package. One that's been deleted since the
 			// page loaded is refused rather than quietly dropped.
-			project.InvoiceTemplateId = string.IsNullOrWhiteSpace(project.InvoiceTemplateId)
+			project.InvoicePackageId = string.IsNullOrWhiteSpace(project.InvoicePackageId)
 				? null
-				: project.InvoiceTemplateId;
-			if (project.InvoiceTemplateId != null &&
-				_templateRepo.Find(project.InvoiceTemplateId)?.Type != PdfTemplate.TypeInvoice)
+				: project.InvoicePackageId;
+			if (project.InvoicePackageId != null && _packageRepo.Find(project.InvoicePackageId) == null)
 			{
-				return "That invoice template no longer exists. Choose another, or Default.";
+				return "That invoice package no longer exists. Choose another, or Default.";
 			}
 
 			project.Name = project.Name?.Trim();

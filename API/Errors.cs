@@ -102,6 +102,29 @@ namespace sma.plan
 				new("pdfTemplates.notFound", "That template no longer exists.");
 		}
 
+		// Invoice packages: a project's invoice PDF sections (InvoicePackageFunctions).
+		internal static class InvoicePackages
+		{
+			public static readonly ApiError NameRequired =
+				new("invoicePackages.nameRequired", "A package name is required.");
+
+			public static readonly ApiError NameTooLong =
+				new("invoicePackages.nameTooLong", $"A package name can be at most {InvoicePackage.MaxNameLength} characters.",
+					new { max = InvoicePackage.MaxNameLength });
+
+			public static ApiError NameTaken(string name) =>
+				new("invoicePackages.nameTaken", $"There's already a package called {name}.", new { name });
+
+			public static readonly ApiError SectionsInvalid =
+				new("invoicePackages.sectionsInvalid", "The package's sections aren't valid: each kind at most once, with the $ info section included.");
+
+			public static readonly ApiError TemplateNotFound =
+				new("invoicePackages.templateNotFound", "A template the package uses no longer exists. Choose another, or Default.");
+
+			public static readonly ApiError NotFound =
+				new("invoicePackages.notFound", "That package no longer exists.");
+		}
+
 		internal static class Holidays
 		{
 			public static readonly ApiError DateRequired =

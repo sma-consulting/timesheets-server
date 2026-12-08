@@ -68,17 +68,17 @@ namespace sma.plan
 			return DBCollection.CountDocuments(filter);
 		}
 
-		public List<Project> GetInvoiceTemplateUse()
+		public List<Project> GetInvoicePackageUse()
 		{
-			var filter = Builders<Project>.Filter.Ne(p => p.InvoiceTemplateId, null);
-			var projection = Builders<Project>.Projection.Include(p => p.InvoiceTemplateId);
+			var filter = Builders<Project>.Filter.Ne(p => p.InvoicePackageId, null);
+			var projection = Builders<Project>.Projection.Include(p => p.InvoicePackageId);
 			return DBCollection.Find(filter).Project<Project>(projection).ToList();
 		}
 
-		public long ClearInvoiceTemplate(string templateId)
+		public long ClearInvoicePackage(string packageId)
 		{
-			var filter = Builders<Project>.Filter.In(p => p.InvoiceTemplateId, ValidIds(new[] { templateId }));
-			return DBCollection.UpdateMany(filter, Builders<Project>.Update.Set(p => p.InvoiceTemplateId, null)).ModifiedCount;
+			var filter = Builders<Project>.Filter.In(p => p.InvoicePackageId, ValidIds(new[] { packageId }));
+			return DBCollection.UpdateMany(filter, Builders<Project>.Update.Set(p => p.InvoicePackageId, null)).ModifiedCount;
 		}
 	}
 }

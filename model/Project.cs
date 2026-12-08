@@ -67,11 +67,11 @@ namespace sma.plan
 		[BsonRepresentation(BsonType.ObjectId)]
 		public string RateListId { get; set; }
 
-		// The invoice template (PdfTemplate) its invoice PDFs use; null for the
-		// default. Saved with the project's other details. Deleting the
-		// template sets it back to null (PdfTemplateFunctions).
+		// The invoice package (InvoicePackage) its invoice PDFs use; null for
+		// the default. Saved with the project's other details. Deleting the
+		// package sets it back to null (InvoicePackageFunctions).
 		[BsonRepresentation(BsonType.ObjectId)]
-		public string InvoiceTemplateId { get; set; }
+		public string InvoicePackageId { get; set; }
 
 		// Derived from ProjectType on every save (false only for NonBillable), so
 		// the two can't disagree.

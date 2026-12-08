@@ -39,8 +39,10 @@ namespace sma.plan
 		// The direct labour breakdown: hours by task and person.
 		public const string KindDetails = "details";
 
-		// Later phases, one at a time.
+		// The monthly progress report.
 		public const string KindProgress = "progress";
+
+		// Later phases, one at a time.
 		public const string KindExpenses = "expenses";
 		public const string KindOther = "other";
 
@@ -53,6 +55,7 @@ namespace sma.plan
 		{
 			[KindInfo] = PdfTemplate.TypeInvoice,
 			[KindDetails] = PdfTemplate.TypeDetails,
+			[KindProgress] = PdfTemplate.TypeProgress,
 		};
 
 		// One of Kinds.

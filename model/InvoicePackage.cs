@@ -42,8 +42,10 @@ namespace sma.plan
 		// The monthly progress report.
 		public const string KindProgress = "progress";
 
-		// Later phases, one at a time.
+		// The expense report and the receipts of the expenses billed.
 		public const string KindExpenses = "expenses";
+
+		// A later phase.
 		public const string KindOther = "other";
 
 		public static readonly string[] Kinds = { KindInfo, KindDetails, KindProgress, KindExpenses, KindOther };
@@ -56,6 +58,7 @@ namespace sma.plan
 			[KindInfo] = PdfTemplate.TypeInvoice,
 			[KindDetails] = PdfTemplate.TypeDetails,
 			[KindProgress] = PdfTemplate.TypeProgress,
+			[KindExpenses] = PdfTemplate.TypeExpenses,
 		};
 
 		// One of Kinds.

@@ -7,9 +7,9 @@ namespace sma.plan
 	// A PDF layout admins edit with the pdfme Designer. Each has a type - the
 	// kind of document it lays out: "invoice" for the invoice page, "details"
 	// for the direct labour breakdown, "progress" for the monthly progress
-	// report - and a name to choose it by. Invoice packages pick the template
-	// each of their sections uses (InvoicePackageSection.TemplateId); a
-	// section without one uses its
+	// report, "expenses" for the expense report - and a name to choose it by.
+	// Invoice packages pick the template each of their sections uses
+	// (InvoicePackageSection.TemplateId); a section without one uses its
 	// type's default (IsDefault, at most one per type), and without a default
 	// the page's built-in layout applies.
 	//
@@ -28,7 +28,10 @@ namespace sma.plan
 		// the work completed in the period.
 		public const string TypeProgress = "progress";
 
-		public static readonly string[] Types = { TypeInvoice, TypeDetails, TypeProgress };
+		// The expense report: the billable claims by type, then their receipts.
+		public const string TypeExpenses = "expenses";
+
+		public static readonly string[] Types = { TypeInvoice, TypeDetails, TypeProgress, TypeExpenses };
 
 		public const int MaxNameLength = 80;
 

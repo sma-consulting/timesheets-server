@@ -28,6 +28,8 @@ namespace sma.plan
 
 			// Which projects someone manages - checked on most PM requests.
 			On<Project>(warn, p => p.ProjectManagerId);
+			// ... or co-manages, for the same check.
+			On<Project>(warn, p => p.CoProjectManagerIds);
 
 			// Who's on which project - checked on most requests from staff, and on
 			// every time entry saved.
@@ -48,6 +50,34 @@ namespace sma.plan
 			OnDate<TimeEntry>(warn, nameof(TimeEntry.Date));
 			OnDate<Expense>(warn, nameof(Expense.Date));
 			OnDate<Invoice>(warn, nameof(Invoice.Month));
+
+			// Month reviews: one per month, and one review per project and month
+			// - unique, so completing a month twice can't send a project twice.
+			// A PM's reviews are looked up by them.
+			Unique<MonthReview>(warn, "Month", Builders<MonthReview>.IndexKeys.Ascending(r => r.Month));
+			Unique<PendingReview>(warn, "Month+ProjectId", Builders<PendingReview>.IndexKeys
+				.Ascending(r => r.Month)
+				.Ascending(r => r.ProjectId));
+			On<PendingReview>(warn, r => r.ProjectManagerId);
+			// A PM's reviews are found by their projects (the PM now, not who
+			// they were sent to).
+			On<PendingReview>(warn, r => r.ProjectId);
+		}
+
+		// A unique index: the database refuses a second document with the same
+		// values.
+		private static void Unique<T>(Action<string, Exception> warn, string name, IndexKeysDefinition<T> keys)
+			where T : GeneralModel
+		{
+			try
+			{
+				Database.GetCollection<T>().Indexes.CreateOne(new CreateIndexModel<T>(
+					keys, new CreateIndexOptions { Unique = true }));
+			}
+			catch (Exception ex)
+			{
+				warn(typeof(T).Name + "." + name, ex);
+			}
 		}
 
 		// Dates are stored as { Year, Month, Day } and asked for on those parts

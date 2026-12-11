@@ -34,6 +34,15 @@ namespace sma.plan
 		// Approved, reimbursable, not yet reimbursed - whatever the date.
 		List<Expense> GetAwaitingReimbursement();
 
+		// A project's approved expenses, dated from/to (each null to leave it
+		// open), with only their amount, billable, subproject and date.
+		List<Expense> GetApprovedAmounts(string projectId, DateOnly? from = null, DateOnly? to = null);
+
+		// Every project's approved expenses between two days (inclusive), in one
+		// read, with only their project, amount, billable and date - for a
+		// month's reviews.
+		List<Expense> GetApprovedAmountsBetween(DateOnly from, DateOnly to);
+
 		// The expenses reimbursed in the batch.
 		List<Expense> GetByReimbursementBatch(string batchId);
 	}

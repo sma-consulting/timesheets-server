@@ -73,6 +73,69 @@ namespace sma.plan
 				new("timeEntries.lockTooLong", $"Lock or unlock at most {TimeEntryFunctions.MaxLockMonths} months at a time.", new { months = TimeEntryFunctions.MaxLockMonths });
 		}
 
+		internal static class Reviews
+		{
+			public static readonly ApiError MonthInvalid =
+				new("reviews.monthInvalid", "Choose the month, written yyyy-MM.");
+
+			public static readonly ApiError MonthNotStarted =
+				new("reviews.monthNotStarted", "That month hasn't started yet.");
+
+			public static readonly ApiError ProjectNotFound =
+				new("reviews.projectNotFound", "That project no longer exists.");
+
+			public static readonly ApiError ProjectNotBillable =
+				new("reviews.projectNotBillable", "That project isn't billable, so it has nothing to review.");
+
+			public static readonly ApiError ProjectNoManager =
+				new("reviews.projectNoManager", "That project has no project manager. Set one on the project first.");
+
+			public static readonly ApiError ProjectNoHours =
+				new("reviews.projectNoHours", "That project has no hours that month.");
+
+			public static readonly ApiError NotFound =
+				new("reviews.notFound", "That review no longer exists.");
+
+			public static readonly ApiError NotYours =
+				new("reviews.notYours", "That review is another project manager's.");
+
+			public static readonly ApiError NotPending =
+				new("reviews.notPending", "That review has been approved, so it can't be regenerated.");
+
+			public static readonly ApiError AlreadyApproved =
+				new("reviews.alreadyApproved", "That review has already been approved.");
+
+			public static readonly ApiError Changed =
+				new("reviews.changed", "The timesheets changed since this review was added up. Regenerate it, check it, then approve.");
+
+			public static readonly ApiError TooManyChanges =
+				new("reviews.tooManyChanges", "Save at most 5000 changes at a time.");
+
+			public static readonly ApiError NotSendable =
+				new("reviews.notSendable", "Only an approved review whose invoice is still a draft can be sent back.");
+
+			public static readonly ApiError InvoiceIssued =
+				new("reviews.invoiceIssued", "Its invoice has been issued. Cancel the invoice first, then send it back.");
+
+			public static readonly ApiError NoteTooLong =
+				new("reviews.noteTooLong", "Keep the note to 1000 characters.");
+
+			public static readonly ApiError NoteRequired =
+				new("reviews.noteRequired", "Say why you're un-approving it, for the accountant.");
+
+			public static readonly ApiError NotUnapprovable =
+				new("reviews.notUnapprovable", "Only an approved review whose invoice is still a draft can be un-approved.");
+
+			public static readonly ApiError AlreadyUnapproved =
+				new("reviews.alreadyUnapproved", "You've already un-approved it. The accountant will send it back to you.");
+
+			public static readonly ApiError ApprovalNoteRequired =
+				new("reviews.approvalNoteRequired", "You changed what's billable, so say why, for the accountant.");
+
+			public static readonly ApiError NotUnapproved =
+				new("reviews.notUnapproved", "That review hasn't been un-approved.");
+		}
+
 		internal static class Projects
 		{
 			public static readonly ApiError PaidTimeOffNotDeletable =
@@ -129,6 +192,9 @@ namespace sma.plan
 
 			public static readonly ApiError NotOnProject =
 				new("expenses.notOnProject", "You are not assigned to that project.");
+
+			public static readonly ApiError PersonNotFound =
+				new("expenses.personNotFound", "That team member no longer exists.");
 
 			public static readonly ApiError NotFound =
 				new("expenses.notFound", "That expense no longer exists.");

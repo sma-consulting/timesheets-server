@@ -35,6 +35,14 @@ namespace sma.plan
 
 		public bool Billable { get; set; }
 
+		// The project manager's say on whether this entry is billed, over its
+		// sub-task's flag: true bills it, false makes it free, null (most
+		// entries) follows the sub-task. Set on the review page only
+		// (ReviewFunctions); kept by the server like Invoiced: an update carries
+		// it over, and clears it when the entry moves to another sub-task.
+		[BsonIgnoreIfNull]
+		public bool? BillableOverride { get; set; }
+
 		public DateTime? LastModified { get; set; }
 
 		public string ModifiedBy { get; set; }
@@ -78,6 +86,7 @@ namespace sma.plan
 				Hours = this.Hours,
 				Notes = this.Notes,
 				Billable = this.Billable,
+				BillableOverride = this.BillableOverride,
 				LastModified = this.LastModified,
 				ModifiedBy = this.ModifiedBy,
 				History = null,

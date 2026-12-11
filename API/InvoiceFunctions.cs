@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
 using Newtonsoft.Json;
@@ -28,6 +28,9 @@ namespace sma.plan
 		private readonly IProjectSubTaskRepo _subTaskRepo;
 		private readonly IProjectService _projectService;
 		private readonly ISecurityService _securityService;
+		private readonly IInvoiceDraftService _drafts;
+		private readonly IPendingReviewRepo _pendingReviewRepo;
+		private readonly ITimeEntryService _timeEntryService;
 
 		public InvoiceFunctions(
 			IInvoiceRepo invoiceRepo,
@@ -39,8 +42,14 @@ namespace sma.plan
 			IProjectTaskRepo taskRepo,
 			IProjectSubTaskRepo subTaskRepo,
 			IProjectService projectService,
-			ISecurityService securityService)
+			ISecurityService securityService,
+			IInvoiceDraftService drafts,
+			IPendingReviewRepo pendingReviewRepo,
+			ITimeEntryService timeEntryService)
 		{
+			_drafts = drafts;
+			_pendingReviewRepo = pendingReviewRepo;
+			_timeEntryService = timeEntryService;
 			_invoiceRepo = invoiceRepo;
 			_projectRepo = projectRepo;
 			_timeEntryRepo = timeEntryRepo;
@@ -61,41 +70,11 @@ namespace sma.plan
 			Invoice invoice = JsonConvert.DeserializeObject<Invoice>(
 				await new StreamReader(req.Body).ReadToEndAsync());
 
-			string invalid = Validate(invoice);
+			string invalid = _drafts.PrepareNew(invoice, _securityService.GetCurrentUserId(), out _);
 			if (invalid != null)
 			{
 				return Invalid(invalid);
 			}
-			invalid = ResolveProjects(invoice, out List<ProjectTask> subprojects);
-			if (invalid != null)
-			{
-				return Invalid(invalid);
-			}
-
-			invoice.Month = LastDayOf(invoice.Month);
-			invalid = SetPeriod(invoice) ?? SetDates(invoice) ?? AlreadyInvoiced(invoice, subprojects);
-			if (invalid != null)
-			{
-				return Invalid(invalid);
-			}
-
-			invoice.CreatedAt = DateTime.UtcNow;
-			invoice.CreatedBy = _securityService.GetCurrentUserId();
-			// Every invoice starts as a draft.
-			invoice.Issued = false;
-			invoice.IssuedAt = null;
-			invoice.IssuedBy = null;
-			invoice.Cancelled = false;
-			invoice.CancelledAt = null;
-			invoice.CancelledBy = null;
-			invoice.Paid = false;
-			invoice.PaymentDate = null;
-			// Written on the Reports page once the invoice exists.
-			invoice.WorkCompleted = new List<InvoiceWorkNote>();
-			// Asked for once it's saved (RequestInvoiceApproval).
-			invoice.Approvals = new List<InvoiceApproval>();
-			invoice.TimeEntries = TimeEntriesFor(invoice);
-			ClearBilledProject(invoice);
 
 			return Ok(
 				() => _invoiceRepo.CreateNumbered(invoice),
@@ -216,13 +195,14 @@ namespace sma.plan
 			invoice.PeriodStart = stored.PeriodStart;
 			invoice.PeriodEnd = stored.PeriodEnd;
 
-			string invalid = Validate(invoice) ?? SetDates(invoice);
+			string invalid = _drafts.Validate(invoice) ?? _drafts.SetDates(invoice);
 			if (invalid != null)
 			{
 				return Invalid(invalid);
 			}
 
 			invoice.Number = stored.Number;
+			invoice.ReviewId = stored.ReviewId;
 			invoice.CreatedAt = stored.CreatedAt;
 			invoice.CreatedBy = stored.CreatedBy;
 			invoice.Issued = stored.Issued;
@@ -235,20 +215,28 @@ namespace sma.plan
 			invoice.PaymentDate = stored.PaymentDate;
 			// Written on the Reports page, not the invoice's own editor.
 			invoice.WorkCompleted = stored.WorkCompleted ?? new List<InvoiceWorkNote>();
-			// The project managers asked stay asked, but what they said was about
+			// A draft a PM's review made keeps their approval: they approved the
+			// month's hours, which an admin tidying the invoice doesn't change -
+			// Send back to PM is for when they should look again. On any other,
+			// the project managers asked stay asked, but what they said was about
 			// the invoice as it was: each waits for them to look again.
-			invoice.Approvals = (stored.Approvals ?? new List<InvoiceApproval>())
-				.Select(a =>
-				{
-					a.Status = InvoiceApproval.StatusRequested;
-					a.Comment = null;
-					a.DecidedAt = null;
-					return a;
-				})
-				.ToList();
-			// A draft bills its period's hours as they are now.
-			invoice.TimeEntries = TimeEntriesFor(invoice);
-			ClearBilledProject(invoice);
+			invoice.Approvals = !string.IsNullOrEmpty(stored.ReviewId)
+				? stored.Approvals ?? new List<InvoiceApproval>()
+				: (stored.Approvals ?? new List<InvoiceApproval>())
+					.Select(a =>
+					{
+						a.Status = InvoiceApproval.StatusRequested;
+						a.Comment = null;
+						a.DecidedAt = null;
+						return a;
+					})
+					.ToList();
+			// A draft bills its period's hours as they are now - except one a PM's
+			// review made, which bills the hours they approved, as copied then.
+			invoice.TimeEntries = !string.IsNullOrEmpty(stored.ReviewId)
+				? stored.TimeEntries ?? new List<UserTimeEntry>()
+				: _drafts.TimeEntriesFor(invoice);
+			_drafts.ClearBilledProject(invoice);
 
 			return Ok(
 				() => _invoiceRepo.Update(invoice).Item2,
@@ -260,7 +248,11 @@ namespace sma.plan
 
 
 		// Only a draft can go. An issued invoice was sent to the customer, so it
-		// stays on record (cancelled, if need be) with its number.
+		// stays on record (cancelled, if need be) with its number. A draft a
+		// PM's review made goes back to them as it goes, as Send back to PM does
+		// (ReviewFunctions) but with no note: their review waits for them again
+		// and its month unlocks - else the month would be stuck approved, with
+		// no draft to send back from.
 		[Allow(Role.Admin)]
 		[Function("DeleteInvoice")]
 		public async Task<IActionResult> RunDeleteInvoice(
@@ -277,7 +269,20 @@ namespace sma.plan
 			}
 
 			return Ok(
-				() => _invoiceRepo.Delete(id),
+				() =>
+				{
+					PendingReview review = string.IsNullOrEmpty(stored.ReviewId) ? null : _pendingReviewRepo.Find(stored.ReviewId);
+					string me = _securityService.GetCurrentTeamMemberId();
+					DateTime now = DateTime.UtcNow;
+					if (review != null
+						&& _pendingReviewRepo.SendBack(review.Id, stored.Id, me, now, null,
+							new ReviewEvent { Kind = ReviewEvent.KindDraftDeleted, By = me, At = now }))
+					{
+						(DateOnly from, DateOnly to) = ReviewMath.MonthDays(review.Month);
+						_timeEntryService.Lock(null, review.ProjectId, from, to, false);
+					}
+					return _invoiceRepo.Delete(id);
+				},
 				(i) => new
 				{
 					deletedInvoice = i
@@ -306,11 +311,24 @@ namespace sma.plan
 			{
 				return Invalid("That invoice has already been issued.");
 			}
+			// A draft a PM's review made, which the PM has since un-approved:
+			// held until it's sent back to them and approved again.
+			if (!string.IsNullOrEmpty(stored.ReviewId)
+				&& (stored.Approvals ?? new List<InvoiceApproval>()).Any(a => a.Status != InvoiceApproval.StatusApproved))
+			{
+				return Invalid("Its project manager has un-approved this month. Send it back to them, and issue it once they've approved it again.");
+			}
 
 			stored.Issued = true;
 			stored.IssuedAt = DateTime.UtcNow;
 			stored.IssuedBy = _securityService.GetCurrentUserId();
-			stored.TimeEntries = TimeEntriesFor(stored);
+			// The hours as they are now - or, on a draft a PM's review made, the
+			// ones they approved, copied when they did.
+			if (string.IsNullOrEmpty(stored.ReviewId))
+			{
+				stored.TimeEntries = _drafts.TimeEntriesFor(stored);
+			}
+			stored.TimeEntries ??= new List<UserTimeEntry>();
 			CopyBilledProject(stored);
 			CopyBilledExpenses(stored, _expenseRepo.GetByIds(ExpenseIdsOf(stored)));
 
@@ -651,158 +669,6 @@ namespace sma.plan
 			}
 		}
 
-		private static string Validate(Invoice invoice)
-		{
-			if (invoice == null)
-			{
-				return "The invoice is missing.";
-			}
-			if (invoice.Month == default)
-			{
-				return "Choose the month the invoice is for.";
-			}
-			if (invoice.Terms < 0)
-			{
-				return "Payment terms can't be negative.";
-			}
-
-			invoice.Lines ??= new List<InvoiceLine>();
-			invoice.Taxes ??= new List<InvoiceTax>();
-			return null;
-		}
-
-		// A period other than the whole month, when one was sent: both days, the
-		// first no later than the last. Month becomes the month it ends in. A
-		// period that's just the whole month is kept as Month alone.
-		private static string SetPeriod(Invoice invoice)
-		{
-			if (invoice.PeriodStart == null && invoice.PeriodEnd == null)
-			{
-				return null;
-			}
-			if (invoice.PeriodStart == null || invoice.PeriodEnd == null)
-			{
-				return "Choose the first and the last day the invoice is for.";
-			}
-			if (invoice.PeriodStart > invoice.PeriodEnd)
-			{
-				return "The invoice's first day can't be after its last.";
-			}
-
-			invoice.Month = LastDayOf(invoice.PeriodEnd.Value);
-			if (invoice.PeriodStart == new DateOnly(invoice.Month.Year, invoice.Month.Month, 1)
-				&& invoice.PeriodEnd == invoice.Month)
-			{
-				invoice.PeriodStart = null;
-				invoice.PeriodEnd = null;
-			}
-			return null;
-		}
-
-		// An invoice is always dated the last day it bills - its month's, for a
-		// whole month. With terms (Net 30) its due date is that many days later;
-		// a due date set by hand (no terms) is kept as sent, but can't come
-		// before the invoice date.
-		private static string SetDates(Invoice invoice)
-		{
-			invoice.InvoiceDate = invoice.To();
-			if (invoice.Terms.HasValue)
-			{
-				invoice.DueDate = invoice.To().AddDays(invoice.Terms.Value);
-			}
-			if (invoice.DueDate.HasValue && invoice.DueDate < invoice.InvoiceDate)
-			{
-				return "The due date can't be before the invoice date.";
-			}
-			return null;
-		}
-
-		// What a new invoice bills: the subprojects chosen - all of ProjectId's
-		// when none are - and from them its projects, which must exist and, more
-		// than one, all be for the same client. The page's project stays first.
-		// Returns why not, or null.
-		private string ResolveProjects(Invoice invoice, out List<ProjectTask> subprojects)
-		{
-			List<string> taskIds = (invoice.ProjectTaskIds ?? new List<string>())
-				.Where(id => !string.IsNullOrWhiteSpace(id))
-				.Distinct()
-				.ToList();
-			if (taskIds.Count > 0)
-			{
-				subprojects = _taskRepo.GetByIds(taskIds);
-				if (subprojects.Count != taskIds.Count)
-				{
-					return "One of those subprojects no longer exists.";
-				}
-			}
-			else if (!string.IsNullOrWhiteSpace(invoice.ProjectId))
-			{
-				subprojects = _taskRepo.GetByProjects(new[] { invoice.ProjectId });
-				taskIds = subprojects.Select(t => t.Id).ToList();
-			}
-			else
-			{
-				subprojects = new List<ProjectTask>();
-				return "Choose what the invoice is for.";
-			}
-
-			List<string> projectIds = (subprojects.Count > 0 ? subprojects.Select(t => t.ProjectId) : new[] { invoice.ProjectId })
-				.Where(id => !string.IsNullOrWhiteSpace(id))
-				.Distinct()
-				.OrderBy(id => id == invoice.ProjectId ? 0 : 1)
-				.ToList();
-			List<Project> projects = _projectRepo.GetByIds(projectIds);
-			if (projectIds.Count == 0 || projects.Count != projectIds.Count)
-			{
-				return "That project no longer exists.";
-			}
-			if (projects.Count > 1
-				&& (projects.Any(p => string.IsNullOrWhiteSpace(p.CustomerId))
-					|| projects.Select(p => p.CustomerId).Distinct().Count() > 1))
-			{
-				return "The projects on one invoice must all be for the same client.";
-			}
-
-			invoice.ProjectTaskIds = taskIds;
-			invoice.ProjectIds = projectIds;
-			invoice.ProjectId = projectIds[0];
-			return null;
-		}
-
-		// A subproject is on one invoice for any day. Cancelled ones don't count:
-		// cancelling frees their days for a new invoice. Returns why not, or null.
-		private string AlreadyInvoiced(Invoice invoice, List<ProjectTask> subprojects)
-		{
-			Invoice other = _invoiceRepo
-				.ActiveCovering(invoice.From(), invoice.To(), invoice.ProjectIds, invoice.ProjectTaskIds, null)
-				.FirstOrDefault();
-			if (other == null)
-			{
-				return null;
-			}
-
-			// An older invoice bills all of its project.
-			bool older = other.ProjectTaskIds == null || other.ProjectTaskIds.Count == 0;
-			ProjectTask taken = subprojects.FirstOrDefault(t =>
-				older ? t.ProjectId == other.ProjectId : other.ProjectTaskIds.Contains(t.Id));
-			return taken == null
-				? string.Format("This project already has an invoice for {0}: {1}.", PeriodName(other), other.Number)
-				: string.Format("{0} is already on invoice {1} for {2}.", taken.Name, other.Number, PeriodName(other));
-		}
-
-		// The time an invoice bills: its subprojects' entries in its period - on
-		// an older invoice, all of its project's.
-		private List<UserTimeEntry> TimeEntriesFor(Invoice invoice)
-		{
-			List<TimeEntry> entries = invoice.ProjectTaskIds != null && invoice.ProjectTaskIds.Count > 0
-				? _timeEntryRepo.GetOnTasks(invoice.ProjectTaskIds, invoice.From(), invoice.To())
-				: _timeEntryRepo.GetFiltered(null, invoice.ProjectId, invoice.From(), invoice.To(), null, null);
-			return entries
-				.OrderBy(e => e.Date)
-				.Select(UserTimeEntry.From)
-				.ToList();
-		}
-
 		// Copies what priced and grouped the invoice's hours, as it is at issue:
 		// its projects' assignments, billing rates (each project's rate list's,
 		// tagged with the project), tasks and sub-tasks.
@@ -828,16 +694,6 @@ namespace sma.plan
 				: expenses.Where(e => ids.Contains(e.Id)).ToList();
 		}
 
-		// A draft has none: its report is built from the project as it is now.
-		private static void ClearBilledProject(Invoice invoice)
-		{
-			invoice.BilledAssignments = new List<ProjectAssignment>();
-			invoice.BilledRates = new List<ProjectBillingRate>();
-			invoice.BilledTasks = new List<ProjectTask>();
-			invoice.BilledSubTasks = new List<ProjectSubTask>();
-			invoice.BilledExpenses = new List<Expense>();
-		}
-
 		// For a project manager, who can't read a project's rates or other
 		// people's expenses: invoices issued before the copies were kept get the
 		// missing ones from the project as it is now - what an admin's page
@@ -859,20 +715,6 @@ namespace sma.plan
 				}
 			}
 			return invoices;
-		}
-
-		// An invoice's month is kept as its last day, whichever day was sent.
-		private static DateOnly LastDayOf(DateOnly date)
-		{
-			return new DateOnly(date.Year, date.Month, DateTime.DaysInMonth(date.Year, date.Month));
-		}
-
-		// "October 2026", or for another period "Feb 1, 2025 – Feb 20, 2025".
-		private static string PeriodName(Invoice invoice)
-		{
-			return invoice.PeriodStart == null
-				? invoice.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)
-				: string.Format(CultureInfo.InvariantCulture, "{0:MMM d, yyyy} – {1:MMM d, yyyy}", invoice.From(), invoice.To());
 		}
 	}
 }

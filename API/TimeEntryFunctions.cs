@@ -243,6 +243,7 @@ namespace sma.plan
 							projectSubTaskId = e.ProjectSubTaskId,
 							date = e.Date,
 							hours = e.Hours,
+							billableOverride = e.BillableOverride,
 							invoiced = e.Invoiced,
 						})
 						.ToList(),

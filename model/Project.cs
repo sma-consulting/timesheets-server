@@ -55,6 +55,14 @@ namespace sma.plan
         [BsonRepresentation(BsonType.ObjectId)]
 		public string ProjectManagerId { get; set; }
 
+		// Co-project managers (team member ids): they see the project as its
+		// PM does - its page, figures, reports, everyone's time and expenses on
+		// it - but read-only. The month's review, and all it lets the PM change,
+		// stays the PM's alone. Set by admins with the project. Null on
+		// projects saved before there were any, and when a save doesn't send
+		// them (then the stored ones stay).
+		public List<string> CoProjectManagerIds { get; set; }
+
 		// One of Statuses; null on projects saved before there was a status.
 		public string Status { get; set; }
 

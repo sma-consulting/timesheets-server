@@ -24,8 +24,12 @@ namespace sma.plan
 		// The same projects with only their id and rate list read.
 		List<Project> GetRateListsOf(IEnumerable<string> ids);
 
-		// The ids of the projects the team member is Project Manager of.
+		// The ids of the projects the team member is Project Manager or co-PM of.
 		HashSet<string> IdsManagedBy(string teamMemberId);
+
+		// The ids of the projects the team member is Project Manager of - not
+		// co-PM. Only the ids are read.
+		HashSet<string> IdsLedBy(string teamMemberId);
 
 		// How many projects belong to the customer.
 		long CountByCustomer(string customerId);

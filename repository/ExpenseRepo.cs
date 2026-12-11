@@ -95,6 +95,44 @@ namespace sma.plan
 			return DBCollection.Find(filter).SortBy(e => e.Id).ToList();
 		}
 
+		// A project's approved expenses, dated from/to (inclusive, each null to
+		// leave it open), with only what adding them up needs: the amount,
+		// whether it's billable, the subproject and the date.
+		public List<Expense> GetApprovedAmounts(string projectId, DateOnly? from = null, DateOnly? to = null)
+		{
+			if (!ObjectId.TryParse(projectId, out _))
+			{
+				return new List<Expense>();
+			}
+			var filter = DateBetween(nameof(Expense.Date), from, to)
+				& Builders<Expense>.Filter.Eq(e => e.ProjectId, projectId)
+				& Builders<Expense>.Filter.Eq(e => e.Status, Expense.StatusApproved);
+			var only = Builders<Expense>.Projection
+				.Include(e => e.Amount)
+				.Include(e => e.Billable)
+				.Include(e => e.ProjectTaskId)
+				.Include(e => e.Date);
+			// The exact range: the query narrows by month (see DateBetween).
+			return DBCollection.Find(filter).Project<Expense>(only).ToList()
+				.Where(e => (from == null || e.Date >= from.Value) && (to == null || e.Date <= to.Value))
+				.ToList();
+		}
+
+		public List<Expense> GetApprovedAmountsBetween(DateOnly from, DateOnly to)
+		{
+			var filter = DateBetween(nameof(Expense.Date), from, to)
+				& Builders<Expense>.Filter.Eq(e => e.Status, Expense.StatusApproved);
+			var only = Builders<Expense>.Projection
+				.Include(e => e.ProjectId)
+				.Include(e => e.Amount)
+				.Include(e => e.Billable)
+				.Include(e => e.Date);
+			// The exact range: the query narrows by month (see DateBetween).
+			return DBCollection.Find(filter).Project<Expense>(only).ToList()
+				.Where(e => e.Date >= from && e.Date <= to)
+				.ToList();
+		}
+
 		public long CountByStatus(string status)
 		{
 			return DBCollection.CountDocuments(Builders<Expense>.Filter.Eq(e => e.Status, status));

@@ -123,11 +123,19 @@ namespace sma.plan
 
 		public List<InvoiceLine> Lines { get; set; } = new List<InvoiceLine>();
 
-		// How its hours are listed: "costCode", a line per subproject (as the
-		// spec and SMA's Harvest invoices have it), or "person", a line per
-		// person and rate. Chosen on the page; empty on older invoices.
+		// How its hours are listed: "project", a line per project; "costCode",
+		// a line per subproject (as the spec and SMA's Harvest invoices have
+		// it); or "person", a line per person and rate. Chosen on the page;
+		// empty on older invoices.
 		[BsonIgnoreIfNull, JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
 		public string LinesBy { get; set; }
+
+		// What the PDF leaves out after the invoice: any of PdfParts. Empty, as
+		// on every older invoice, for all of it. Chosen on a draft and kept as
+		// issued, so the PDF downloaded later is the one the client got.
+		public List<string> ExcludedParts { get; set; } = new List<string>();
+
+		public static readonly string[] PdfParts = { "hours", "progress", "expenses", "receipts" };
 
 		public List<InvoiceTax> Taxes { get; set; } = new List<InvoiceTax>();
 
@@ -141,6 +149,12 @@ namespace sma.plan
 		// projects of theirs it bills. It's approved once every one has. Empty
 		// until an admin asks; set only by the approval endpoints, never by a save.
 		public List<InvoiceApproval> Approvals { get; set; } = new List<InvoiceApproval>();
+
+		// The PM's review whose Approve made this draft, if one did - so an admin
+		// can send it back to them (ReviewFunctions). Set only there; a create or
+		// save can't set or change it.
+		[BsonRepresentation(BsonType.ObjectId)]
+		public string ReviewId { get; set; }
 
 		// ProjectIds, or ProjectId alone on an older invoice.
 		public List<string> AllProjectIds() =>
@@ -167,6 +181,11 @@ namespace sma.plan
 		// the invoice's ProjectId.
 		[BsonIgnoreIfNull, JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
 		public string ProjectId { get; set; }
+
+		// On a flat disbursement shared by several projects at the same rate,
+		// all of them, ProjectId first.
+		[BsonIgnoreIfNull, JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+		public List<string> ProjectIds { get; set; }
 
 		[BsonIgnoreIfNull, JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
 		public string Kind { get; set; }
@@ -225,6 +244,12 @@ namespace sma.plan
 		public string Label { get; set; }
 
 		public decimal? Percent { get; set; }
+
+		// Typed in over Percent, a fixed amount (a line not taxed, a receipt with
+		// its GST already in). Null - as on every older invoice - for Percent of
+		// the subtotal.
+		[BsonIgnoreIfNull, JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+		public decimal? Amount { get; set; }
 	}
 
 	// One project manager's say on a draft: waiting to be asked again, approved,
@@ -245,6 +270,14 @@ namespace sma.plan
 
 		// What to change, when they asked for changes.
 		public string Comment { get; set; }
+
+		// On a draft a PM's review made: what their billable ticks changed and
+		// their note on why, from their Approve (PendingReview.ApprovalChanges).
+		[BsonIgnoreIfNull]
+		public ReviewChanges Changes { get; set; }
+
+		[BsonIgnoreIfNull]
+		public string Note { get; set; }
 
 		public DateTime RequestedAt { get; set; }
 
@@ -289,6 +322,10 @@ namespace sma.plan
 
 		public bool Billable { get; set; }
 
+		// The PM's say on it, as when it was billed (TimeEntry.BillableOverride).
+		[BsonIgnoreIfNull]
+		public bool? BillableOverride { get; set; }
+
 		public static UserTimeEntry From(TimeEntry entry)
 		{
 			return new UserTimeEntry
@@ -302,6 +339,7 @@ namespace sma.plan
 				Hours = entry.Hours,
 				Notes = entry.Notes,
 				Billable = entry.Billable,
+				BillableOverride = entry.BillableOverride,
 			};
 		}
 	}

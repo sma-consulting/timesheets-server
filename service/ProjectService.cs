@@ -1,4 +1,5 @@
 ﻿
+using MongoDB.Bson;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -80,8 +81,10 @@ namespace sma.plan
 			return _repo.IdsManagedBy(teamMemberId);
 		}
 
-		// The projects the caller is Project Manager of (Project.ProjectManagerId).
-		// Being PM gives read-only access to everyone's time on those projects.
+		// The projects the caller is Project Manager or co-PM of
+		// (Project.ProjectManagerId, CoProjectManagerIds). Either gives read-only
+		// access to everyone's time on those projects. What a PM may change -
+		// their month's review - checks for the PM alone (ReviewFunctions).
 		// Empty for someone who manages nothing, admins included - admins get
 		// their access from being admin, not from this.
 		public HashSet<string> ManagedProjectIds()
@@ -158,8 +161,25 @@ namespace sma.plan
 			project.Division = project.Division?.Trim();
 			project.PoNumber = project.PoNumber?.Trim();
 			project.Billable = project.ProjectType != Project.TypeNonBillable;
+
+			// Co-PMs: real ids, once each, not the PM themselves. Left null
+			// when none were sent, so a save that doesn't know about them
+			// keeps the stored ones (Update).
+			if (project.CoProjectManagerIds != null)
+			{
+				project.CoProjectManagerIds = project.CoProjectManagerIds
+					.Where(id => ObjectId.TryParse(id, out _) && id != project.ProjectManagerId)
+					.Distinct()
+					.ToList();
+				if (project.CoProjectManagerIds.Count > MaxCoProjectManagers)
+				{
+					return $"A project can have at most {MaxCoProjectManagers} co-project managers.";
+				}
+			}
 			return null;
 		}
+
+		private const int MaxCoProjectManagers = 20;
 
 		public Project CreateWithManager(Project project)
 		{
@@ -219,6 +239,7 @@ namespace sma.plan
 			Project stored = _repo.Get(project.Id);
 			project.PaidTimeOff = stored.PaidTimeOff;
 			project.RateListId = stored.RateListId;
+			project.CoProjectManagerIds ??= stored.CoProjectManagerIds;
 			return _repo.Update(project).Item2;
 		}
 

@@ -165,7 +165,8 @@ namespace sma.plan
 		}
 
 		// What adding up hours needs: who, the project and sub-task, the day, the
-		// hours, and whether they're billed or locked.
+		// hours, the PM's say on billing them, and whether they're billed or
+		// locked.
 		private static readonly ProjectionDefinition<TimeEntry> HoursOnly = Builders<TimeEntry>.Projection
 			.Include(e => e.TeamMemberId)
 			.Include(e => e.ProjectId)
@@ -173,8 +174,28 @@ namespace sma.plan
 			.Include(e => e.ProjectSubTaskId)
 			.Include(e => e.Date)
 			.Include(e => e.Hours)
+			.Include(e => e.BillableOverride)
 			.Include(e => e.Invoiced)
 			.Include(e => e.LockedAt);
+
+		// The PM's say on billing some of a project's entries in a period, in one
+		// write: only those still open (not locked, not on an issued invoice).
+		// Returns how many matched.
+		public long SetBillableOverride(IEnumerable<string> ids, bool? billable, string projectId, DateOnly from, DateOnly to)
+		{
+			List<string> valid = ValidIds(ids).Distinct().ToList();
+			if (valid.Count == 0 || !ObjectId.TryParse(projectId, out _))
+			{
+				return 0;
+			}
+			var f = Builders<TimeEntry>.Filter;
+			var filter = f.In(e => e.Id, valid)
+				& f.Eq(e => e.ProjectId, projectId)
+				& DateBetween(nameof(TimeEntry.Date), from, to)
+				& f.Eq(e => e.LockedAt, null)
+				& f.Ne(e => e.Invoiced, true);
+			return DBCollection.UpdateMany(filter, Builders<TimeEntry>.Update.Set(e => e.BillableOverride, billable)).MatchedCount;
+		}
 
 		public List<TimeEntry> GetHoursBetween(DateOnly from, DateOnly to)
 		{
@@ -186,7 +207,22 @@ namespace sma.plan
 				.ToList();
 		}
 
-
-
+		// A project's time, all of it, with only the sub-task and the hours of
+		// each entry - for adding up. The hours are stored as text, so the
+		// database can't add them itself.
+		public List<TimeEntry> GetHoursOnProject(string projectId)
+		{
+			if (!ObjectId.TryParse(projectId, out _))
+			{
+				return new List<TimeEntry>();
+			}
+			var only = Builders<TimeEntry>.Projection
+				.Include(e => e.ProjectSubTaskId)
+				.Include(e => e.Hours)
+				.Include(e => e.BillableOverride);
+			return DBCollection.Find(Builders<TimeEntry>.Filter.Eq(e => e.ProjectId, projectId))
+				.Project<TimeEntry>(only)
+				.ToList();
+		}
 	}
 }

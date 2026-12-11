@@ -218,6 +218,8 @@ namespace sma.plan
 			timeEntry.InvoiceId = null;
 			timeEntry.LockedAt = null;
 			timeEntry.LockedBy = null;
+			// Only the PM's review sets it.
+			timeEntry.BillableOverride = null;
 			return _repo.Insert(timeEntry);
 		}
 
@@ -236,6 +238,11 @@ namespace sma.plan
 			timeEntry.InvoiceId = existing.InvoiceId;
 			timeEntry.LockedAt = existing.LockedAt;
 			timeEntry.LockedBy = existing.LockedBy;
+			// The PM's say stays, unless the entry moved to another sub-task:
+			// then it follows that one's flag until the PM looks again.
+			timeEntry.BillableOverride = timeEntry.ProjectSubTaskId == existing.ProjectSubTaskId
+				? existing.BillableOverride
+				: null;
 
 			if (!timeEntry.SameAs(existing))
 			{

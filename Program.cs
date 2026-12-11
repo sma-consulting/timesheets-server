@@ -44,6 +44,8 @@ var host = new HostBuilder()
 		services.AddSingleton<IReimbursementBatchRepo, ReimbursementBatchRepo>();
 		services.AddSingleton<IHolidayRepo, HolidayRepo>();
 		services.AddSingleton<IProjectRoleRepo, ProjectRoleRepo>();
+		services.AddSingleton<IMonthReviewRepo, MonthReviewRepo>();
+		services.AddSingleton<IPendingReviewRepo, PendingReviewRepo>();
 
 		// Receipt files. Locally a connection string (Azurite) or the storage
 		// URL with your own Azure login; in Azure the account URL plus the
@@ -86,6 +88,8 @@ var host = new HostBuilder()
 		services.AddScoped<IProjectTaskService, ProjectTaskService>();
 		services.AddScoped<IProjectSubTaskService, ProjectSubTaskService>();
 		services.AddScoped<IProjectAssignmentService, ProjectAssignmentService>();
+		services.AddScoped<IPricingService, PricingService>();
+		services.AddScoped<IInvoiceDraftService, InvoiceDraftService>();
 	})
 	.Build();
 

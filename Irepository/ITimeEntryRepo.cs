@@ -54,6 +54,14 @@ namespace sma.plan
 		// loaded.
 		List<TimeEntry> GetHoursBetween(DateOnly from, DateOnly to);
 
+		// A project's entries, all time, with only their sub-task and hours.
+		List<TimeEntry> GetHoursOnProject(string projectId);
+
+		// Sets the PM's say on billing these entries of the project in the
+		// period (null: follow the sub-task), in one write, skipping locked and
+		// invoiced ones. Returns how many matched.
+		long SetBillableOverride(IEnumerable<string> ids, bool? billable, string projectId, DateOnly from, DateOnly to);
+
 
 	}
 }

@@ -28,7 +28,25 @@ namespace sma.plan
 
 		public HashSet<string> IdsManagedBy(string teamMemberId)
 		{
-			var filter = Builders<Project>.Filter.In(p => p.ProjectManagerId, ValidIds(new[] { teamMemberId }));
+			List<string> me = ValidIds(new[] { teamMemberId });
+			if (me.Count == 0)
+			{
+				return new HashSet<string>();
+			}
+			// Their PM, or one of their co-PMs.
+			var filter = Builders<Project>.Filter.Eq(p => p.ProjectManagerId, me[0])
+				| Builders<Project>.Filter.AnyEq(p => p.CoProjectManagerIds, me[0]);
+			return DBCollection.Find(filter).Project<Project>(IdOnly).ToList().Select(p => p.Id).ToHashSet();
+		}
+
+		public HashSet<string> IdsLedBy(string teamMemberId)
+		{
+			List<string> me = ValidIds(new[] { teamMemberId });
+			if (me.Count == 0)
+			{
+				return new HashSet<string>();
+			}
+			var filter = Builders<Project>.Filter.Eq(p => p.ProjectManagerId, me[0]);
 			return DBCollection.Find(filter).Project<Project>(IdOnly).ToList().Select(p => p.Id).ToHashSet();
 		}
 

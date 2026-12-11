@@ -36,6 +36,13 @@ namespace sma.plan
 		// Replaces the invoice's approvals, and nothing else.
 		void SetApprovals(string id, List<InvoiceApproval> approvals);
 
+		// These invoices with only their number, and whether issued, paid or
+		// cancelled.
+		List<Invoice> StatusesOf(IEnumerable<string> ids);
+
+		// Which of these invoices are still drafts (not issued, not cancelled).
+		HashSet<string> DraftIds(IEnumerable<string> ids);
+
 		// How many drafts, not cancelled, wait for `approverId` (a team member)
 		// to approve them.
 		long CountAwaitingApproval(string approverId);

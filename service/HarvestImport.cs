@@ -1570,11 +1570,11 @@ namespace sma.plan
 		}
 
 		// What an invoice comes to, as the app adds it up: its lines, and each
-		// tax a percentage of them.
+		// tax a percentage of them, or its fixed amount.
 		private static decimal TotalOf(Invoice invoice)
 		{
 			decimal subtotal = invoice.Lines.Sum(l => l.Amount ?? 0);
-			return subtotal + invoice.Taxes.Sum(t => Math.Round(subtotal * (t.Percent ?? 0) / 100, 2));
+			return subtotal + invoice.Taxes.Sum(t => t.Amount ?? Math.Round(subtotal * (t.Percent ?? 0) / 100, 2));
 		}
 
 		// Each job's flat disbursement rate, from its latest invoice in Access:

@@ -196,6 +196,41 @@ namespace sma.plan
 				Builders<Invoice>.Update.Set(i => i.Approvals, approvals));
 		}
 
+		// Only what's read is projected: number, and whether issued, paid or
+		// cancelled.
+		public List<Invoice> StatusesOf(IEnumerable<string> ids)
+		{
+			List<string> valid = ValidIds(ids).Distinct().ToList();
+			if (valid.Count == 0)
+			{
+				return new List<Invoice>();
+			}
+			var only = Builders<Invoice>.Projection
+				.Include(i => i.Number)
+				.Include(i => i.Issued)
+				.Include(i => i.Paid)
+				.Include(i => i.Cancelled);
+			return DBCollection.Find(Builders<Invoice>.Filter.In(i => i.Id, valid)).Project<Invoice>(only).ToList();
+		}
+
+		// Filtered in the database, only the ids read. Ne ("not true"), so an
+		// invoice saved before those flags existed still counts as a draft.
+		public HashSet<string> DraftIds(IEnumerable<string> ids)
+		{
+			List<string> valid = ValidIds(ids);
+			if (valid.Count == 0)
+			{
+				return new HashSet<string>();
+			}
+			var f = Builders<Invoice>.Filter;
+			return DBCollection
+				.Find(f.In(i => i.Id, valid) & f.Ne(i => i.Issued, true) & f.Ne(i => i.Cancelled, true))
+				.Project(Builders<Invoice>.Projection.Include(i => i.Id))
+				.ToList()
+				.Select(d => d["_id"].ToString())
+				.ToHashSet();
+		}
+
 		// Counted in the database. Ne ("not true"), so an invoice saved before
 		// those flags existed still counts.
 		public long CountAwaitingApproval(string approverId)

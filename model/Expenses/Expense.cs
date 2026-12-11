@@ -32,9 +32,15 @@ namespace sma.plan
 		// Categories where a note is required: meals need who and why.
 		public static readonly HashSet<string> NotesRequired = new HashSet<string> { "Meals" };
 
-		// Who claimed it - always the person who submitted it.
+		// Whose claim it is: the person paid back. Usually who submitted it, but
+		// an admin can enter a claim for someone (see CreatedBy).
 		[BsonRepresentation(BsonType.ObjectId)]
 		public string TeamMemberId { get; set; }
+
+		// Who entered it: the claimant, or the admin who entered it for them.
+		// Empty on claims from before it was recorded.
+		[BsonRepresentation(BsonType.ObjectId), BsonIgnoreIfNull]
+		public string CreatedBy { get; set; }
 
 		[BsonRepresentation(BsonType.ObjectId)]
 		public string ProjectId { get; set; }

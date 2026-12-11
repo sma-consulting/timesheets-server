@@ -24,6 +24,7 @@ namespace sma.plan
 		private readonly IProjectService _projectService;
 		private readonly ISecurityService _securityService;
 		private readonly IInvoiceRepo _invoiceRepo;
+		private readonly ITeamMemberRepo _teamMemberRepo;
 
 		public ExpenseFunctions(
 			IExpenseRepo expenseRepo,
@@ -32,8 +33,10 @@ namespace sma.plan
 			IProjectTaskRepo taskRepo,
 			IProjectService projectService,
 			ISecurityService securityService,
-			IInvoiceRepo invoiceRepo)
+			IInvoiceRepo invoiceRepo,
+			ITeamMemberRepo teamMemberRepo)
 		{
+			_teamMemberRepo = teamMemberRepo;
 			_expenseRepo = expenseRepo;
 			_receiptRepo = receiptRepo;
 			_projectRepo = projectRepo;
@@ -54,6 +57,8 @@ namespace sma.plan
 			// page gets only what it shows: the Expenses page a week, an invoice
 			// its project's month, Approvals the claims waiting for review.
 			// ?mine=true: only your own, admins included - the Expenses page.
+			// ?teamMemberId=: one person's, for an admin working on their claims
+			// there; ignored for anyone else.
 			ApiError badDates = ReadDateRange(req, out DateOnly? from, out DateOnly? to);
 			if (badDates != null)
 			{
@@ -68,13 +73,15 @@ namespace sma.plan
 
 			if (_securityService.IsCurrentUserAdmin() && QueryValue(req, "mine") != "true")
 			{
-				// Everyone's, but never the whole collection: those waiting for
-				// review are few, every other status needs dates or a project.
-				if (projectId == null && from == null && to == null && status != Expense.StatusSubmitted)
+				// Everyone's, or one person's, but never the whole collection: those
+				// waiting for review are few, every other status needs dates, a
+				// project or a person.
+				string teamMemberId = QueryValue(req, "teamMemberId");
+				if (teamMemberId == null && projectId == null && from == null && to == null && status != Expense.StatusSubmitted)
 				{
 					return Invalid(Errors.Expenses.FilterRequired);
 				}
-				return Ok(() => _expenseRepo.GetFiltered(null, projectId, from, to, status), (e) => new { expenseList = e });
+				return Ok(() => _expenseRepo.GetFiltered(teamMemberId, projectId, from, to, status), (e) => new { expenseList = e });
 			}
 
 			string me = _securityService.GetCurrentTeamMemberId();
@@ -173,6 +180,19 @@ namespace sma.plan
 				return Invalid(invalid);
 			}
 
+			// Whose claim it is: yours, or - for an admin entering it for them -
+			// the person named in the form, as with time entries.
+			string owner = me;
+			string forMember = ((string)form["teamMemberId"])?.Trim();
+			if (!string.IsNullOrEmpty(forMember) && forMember != me && _securityService.IsCurrentUserAdmin())
+			{
+				if (!_teamMemberRepo.Exists(forMember))
+				{
+					return Invalid(Errors.Expenses.PersonNotFound);
+				}
+				owner = forMember;
+			}
+
 			// You can only claim against a project you work on or manage, the
 			// same projects the form offers. Admins can claim against any.
 			if (!_projectService.MayView(expense.ProjectId))
@@ -192,14 +212,15 @@ namespace sma.plan
 				{
 					ExpenseReceipt receipt = _receiptRepo.Create(new ExpenseReceipt
 					{
-						TeamMemberId = me,
+						TeamMemberId = owner,
 						FileName = Path.GetFileName(file.FileName),
 						ContentType = file.ContentType,
 						Data = bytes,
 						UploadedAt = DateTime.UtcNow,
 					});
 
-					expense.TeamMemberId = me;
+					expense.TeamMemberId = owner;
+					expense.CreatedBy = me;
 					expense.Status = Expense.StatusSubmitted;
 					expense.SubmittedAt = DateTime.UtcNow;
 					expense.ReceiptId = receipt.Id;

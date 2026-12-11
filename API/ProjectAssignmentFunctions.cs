@@ -11,10 +11,17 @@ namespace sma.plan
 	internal class ProjectAssignmentFunctions : RequestHandler
 	{
 		private readonly IProjectAssignmentService _projectAssignmentService;
+		private readonly IProjectService _projectService;
+		private readonly ISecurityService _securityService;
 
-		public ProjectAssignmentFunctions(IProjectAssignmentService projectAssignmentService)
+		public ProjectAssignmentFunctions(
+			IProjectAssignmentService projectAssignmentService,
+			IProjectService projectService,
+			ISecurityService securityService)
 		{
 			_projectAssignmentService = projectAssignmentService;
+			_projectService = projectService;
+			_securityService = securityService;
 		}
 
 		[Allow(Role.Admin)]
@@ -55,6 +62,19 @@ namespace sma.plan
 		{
 			string projectId = req.Query["projectId"];
 			string teamMemberId = req.Query["teamMemberId"];
+
+			// Admins read any. Anyone else: their own assignments (Timesheets'
+			// pickers), or the team of a project they manage (its Projects page).
+			if (!_securityService.IsCurrentUserAdmin())
+			{
+				bool allowed = string.IsNullOrWhiteSpace(projectId)
+					? !string.IsNullOrWhiteSpace(teamMemberId) && teamMemberId == _securityService.GetCurrentTeamMemberId()
+					: _projectService.ManagedProjectIds().Contains(projectId);
+				if (!allowed)
+				{
+					return Forbidden();
+				}
+			}
 
 			return Ok(
 				() => string.IsNullOrWhiteSpace(projectId)

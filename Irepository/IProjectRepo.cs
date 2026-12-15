@@ -47,5 +47,12 @@ namespace sma.plan
 
 		// How many projects use the rate list.
 		long CountByRateList(string rateListId);
+
+		// The projects that chose an invoice package: only their package.
+		List<Project> GetInvoicePackageUse();
+
+		// Sets every project using the invoice package back to the default.
+		// Returns how many there were.
+		long ClearInvoicePackage(string packageId);
 	}
 }

@@ -16,19 +16,22 @@ namespace sma.plan
 		private IProjectAssignmentRepo _assignmentRepo;
 		private ITeamMemberRepo _teamMemberRepo;
 		private IProjectRoleRepo _roleRepo;
+		private IInvoicePackageRepo _packageRepo;
 
 		public ProjectService(
 			IProjectRepo repo,
 			ISecurityService securityService,
 			IProjectAssignmentRepo assignmentRepo,
 			ITeamMemberRepo teamMemberRepo,
-			IProjectRoleRepo roleRepo)
+			IProjectRoleRepo roleRepo,
+			IInvoicePackageRepo packageRepo)
 		{
 			_repo = repo;
 			_securityService = securityService;
 			_assignmentRepo = assignmentRepo;
 			_teamMemberRepo = teamMemberRepo;
 			_roleRepo = roleRepo;
+			_packageRepo = packageRepo;
 		}
 
 		// Visibility is project-level even though assignments are made against
@@ -154,6 +157,16 @@ namespace sma.plan
 			if (project.Status != null && !Project.Statuses.Contains(project.Status))
 			{
 				return "Status must be In process, Finished, Cancelled or SMA.";
+			}
+
+			// Null is the default package. One that's been deleted since the
+			// page loaded is refused rather than quietly dropped.
+			project.InvoicePackageId = string.IsNullOrWhiteSpace(project.InvoicePackageId)
+				? null
+				: project.InvoicePackageId;
+			if (project.InvoicePackageId != null && _packageRepo.Find(project.InvoicePackageId) == null)
+			{
+				return "That invoice package no longer exists. Choose another, or Default.";
 			}
 
 			project.Name = project.Name?.Trim();

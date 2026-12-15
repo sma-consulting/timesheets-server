@@ -75,6 +75,12 @@ namespace sma.plan
 		[BsonRepresentation(BsonType.ObjectId)]
 		public string RateListId { get; set; }
 
+		// The invoice package (InvoicePackage) its invoice PDFs use; null for
+		// the default. Saved with the project's other details. Deleting the
+		// package sets it back to null (InvoicePackageFunctions).
+		[BsonRepresentation(BsonType.ObjectId)]
+		public string InvoicePackageId { get; set; }
+
 		// Derived from ProjectType on every save (false only for NonBillable), so
 		// the two can't disagree.
 		public bool Billable { get; set; } = true;

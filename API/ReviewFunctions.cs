@@ -453,6 +453,9 @@ namespace sma.plan
 
 		private const int MaxNoteLength = 1000;
 
+		// The PM's work completed for the month: as long as an invoice's.
+		private const int MaxWorkCompletedLength = 4000;
+
 		// The PM's Un-approve: { note: why, for the accountant }. While its
 		// invoice is still a draft, the review is marked un-approved and the
 		// draft's PM approval turned to changes asked, with the note - the draft
@@ -685,6 +688,11 @@ namespace sma.plan
 			{
 				return Invalid(Errors.Reviews.NoteTooLong);
 			}
+			string workCompleted = string.IsNullOrWhiteSpace(request?.WorkCompleted) ? null : request.WorkCompleted.Trim();
+			if (workCompleted != null && workCompleted.Length > MaxWorkCompletedLength)
+			{
+				return Invalid(Errors.Reviews.WorkCompletedTooLong);
+			}
 
 			PendingReview review = _pendingReviewRepo.Find(id);
 			if (review == null)
@@ -741,6 +749,15 @@ namespace sma.plan
 				{
 					return Invalid(invalid);
 				}
+				else
+				{
+					// The PM's work completed, as the project's on the draft - for
+					// its progress report. The admin can still change it there.
+					// After PrepareNew, which starts a draft with none.
+					draft.WorkCompleted = workCompleted == null
+						? new List<InvoiceWorkNote>()
+						: new List<InvoiceWorkNote> { new InvoiceWorkNote { ProjectId = project.Id, Text = workCompleted } };
+				}
 			}
 
 			return Ok(
@@ -750,7 +767,7 @@ namespace sma.plan
 					// Approved in the meantime: left as it is, and sent back as it is.
 					ReviewEvent approvedLine = Happened(ReviewEvent.KindApproved, me, now, note);
 					approvedLine.Changes = changes.Any ? changes : null;
-					if (!_pendingReviewRepo.Approve(review.Id, me, now, changes, note, approvedLine))
+					if (!_pendingReviewRepo.Approve(review.Id, me, now, changes, note, workCompleted, approvedLine))
 					{
 						return new { review = Shape(_pendingReviewRepo.Find(review.Id)), notInvoiced = (string)null };
 					}
@@ -760,6 +777,7 @@ namespace sma.plan
 					review.ApprovedAt = now;
 					review.ApprovalChanges = changes;
 					review.ApprovalNote = note;
+					review.WorkCompleted = workCompleted;
 
 					if (draft != null)
 					{
@@ -826,6 +844,7 @@ namespace sma.plan
 				unapprovedNote = r.UnapprovedNote,
 				approvalChanges = r.ApprovalChanges,
 				approvalNote = r.ApprovalNote,
+				workCompleted = r.WorkCompleted,
 				// Not read for the Reviews list - only for its page.
 				history = r.History,
 			};
@@ -848,6 +867,9 @@ namespace sma.plan
 
 			// Why - required when the PM changed what's billable.
 			public string Note { get; set; }
+
+			// What the team did this month, for the progress report.
+			public string WorkCompleted { get; set; }
 		}
 
 		private class SendBackRequest

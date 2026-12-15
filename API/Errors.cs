@@ -32,7 +32,7 @@ namespace sma.plan
 				new("dev.seedOptions", $"Choose 1 to {DevSeed.MaxPeople} people and 1 to {DevSeed.MaxYears} years.");
 
 			public static readonly ApiError HarvestOff =
-				new("dev.harvestOff", "Harvest data can only be imported into a database whose name ends in HARVEST, with ENABLE_DEV_SEED on.");
+				new("dev.harvestOff", "Harvest data can only be imported with ENABLE_DEV_SEED on.");
 
 			public static readonly ApiError HarvestToken =
 				new("dev.harvestToken", "Set HARVEST_TOKEN_FILE to the file holding the Harvest token.");
@@ -119,6 +119,9 @@ namespace sma.plan
 
 			public static readonly ApiError NoteTooLong =
 				new("reviews.noteTooLong", "Keep the note to 1000 characters.");
+
+			public static readonly ApiError WorkCompletedTooLong =
+				new("reviews.workCompletedTooLong", "Keep the work completed to 4000 characters.");
 
 			public static readonly ApiError NoteRequired =
 				new("reviews.noteRequired", "Say why you're un-approving it, for the accountant.");

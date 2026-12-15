@@ -47,7 +47,7 @@ namespace sma.plan
 
 		// The PM's Approve, in one write - only while it's still pending. False
 		// if it isn't.
-		bool Approve(string id, string by, DateTime at, ReviewChanges changes, string note, ReviewEvent happened);
+		bool Approve(string id, string by, DateTime at, ReviewChanges changes, string note, string workCompleted, ReviewEvent happened);
 
 		// Links the draft invoice the Approve made.
 		void SetInvoice(string id, string invoiceId);

@@ -125,6 +125,9 @@ namespace sma.plan
 				});
 		}
 
+		private const int MaxTaxes = 4;
+		private const int MaxTaxLabelLength = 20;
+
 		// Returns null when the financials are valid, otherwise the reason they
 		// aren't. Also works out every total from what they're made of.
 		private static string Validate(ProjectFinancials financials)
@@ -136,6 +139,28 @@ namespace sma.plan
 			if (financials.ContractValue < 0)
 			{
 				return "The contract value can't be negative.";
+			}
+
+			// Sales taxes: each a short name and a percentage. Null is the
+			// standard GST; empty is none.
+			if (financials.Taxes != null)
+			{
+				if (financials.Taxes.Count > MaxTaxes)
+				{
+					return $"A project can have at most {MaxTaxes} sales taxes.";
+				}
+				foreach (ProjectTax tax in financials.Taxes)
+				{
+					if (tax == null || string.IsNullOrWhiteSpace(tax.Label) || tax.Label.Trim().Length > MaxTaxLabelLength)
+					{
+						return $"Give each sales tax a name of up to {MaxTaxLabelLength} characters.";
+					}
+					if (tax.Percent < 0 || tax.Percent > 100)
+					{
+						return "A sales tax must be between 0 and 100%.";
+					}
+					tax.Label = tax.Label.Trim();
+				}
 			}
 
 			// The itemised parts: every item a type of expense and an amount, and

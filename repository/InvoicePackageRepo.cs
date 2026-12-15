@@ -9,7 +9,10 @@ namespace sma.plan
 	{
 		public List<InvoicePackage> GetByName()
 		{
-			return DBCollection.Find(Builders<InvoicePackage>.Filter.Empty).SortBy(p => p.Name).ToList();
+			// Sorted here: Cosmos only sorts on indexed fields, and a handful of
+			// packages isn't worth an index.
+			return DBCollection.Find(Builders<InvoicePackage>.Filter.Empty).ToList()
+				.OrderBy(p => p.Name, System.StringComparer.Ordinal).ToList();
 		}
 
 		public bool NameTaken(string name, string exceptId)

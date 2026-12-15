@@ -1,5 +1,6 @@
 using MongoDB.Driver;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace sma.plan
 {
@@ -9,7 +10,10 @@ namespace sma.plan
 		{
 			var filter = Builders<PdfTemplate>.Filter.Eq(t => t.Type, type);
 			var withoutJson = Builders<PdfTemplate>.Projection.Exclude(t => t.TemplateJson);
-			return DBCollection.Find(filter).Project<PdfTemplate>(withoutJson).SortBy(t => t.Name).ToList();
+			// Sorted here: Cosmos only sorts on indexed fields, and a handful of
+			// templates isn't worth an index.
+			return DBCollection.Find(filter).Project<PdfTemplate>(withoutJson).ToList()
+				.OrderBy(t => t.Name, System.StringComparer.Ordinal).ToList();
 		}
 
 		public bool NameTaken(string type, string name, string exceptId)

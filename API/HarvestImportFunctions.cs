@@ -6,10 +6,9 @@ using System.Threading.Tasks;
 
 namespace sma.plan
 {
-	// Imports the last two months from Harvest - see HarvestImport. Only where
-	// it's enabled: ENABLE_DEV_SEED on and a database named ...HARVEST, so it
-	// can never touch real data; and only with HARVEST_TOKEN_FILE set, which is
-	// a local setting. With ACCESS_EXPORT_FOLDER set too, Access's tables
+	// Imports Harvest from Sep 1, 2025 - see HarvestImport - into whichever
+	// database DATABASE_NAME names, emptying it first. Only with
+	// ENABLE_DEV_SEED on and HARVEST_TOKEN_FILE set, which are local settings. With ACCESS_EXPORT_FOLDER set too, Access's tables
 	// overrule Harvest's. Open to anyone signed in there: a fresh database has
 	// no admins yet, and running it makes the caller one.
 	internal class HarvestImportFunctions : RequestHandler
@@ -31,7 +30,7 @@ namespace sma.plan
 			_subTaskRepo = subTaskRepo;
 		}
 
-		// Empties the HARVEST database and fills it from Harvest.
+		// Empties the database and fills it from Harvest.
 		[Allow(Role.SignedIn)]
 		[Function("ImportHarvest")]
 		public async Task<IActionResult> RunImportHarvest(
@@ -65,7 +64,7 @@ namespace sma.plan
 			return Ok(
 				() =>
 				{
-					DevSeed.Wipe(HarvestImport.DatabaseSuffix);
+					DevSeed.WipeForImport();
 
 					// The paid hours off project, as at startup, for holidays,
 					// leave and lunch breaks.

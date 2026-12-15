@@ -50,6 +50,10 @@ namespace sma.plan
 		// Null means the standard rate; 0 means no disbursement.
 		public decimal? DisbursementRate { get; set; }
 
+		// The sales taxes its new invoices start with, in order (GST 5, PST 7).
+		// Null means the standard GST 5%; empty means none.
+		public List<ProjectTax> Taxes { get; set; }
+
 		// ContractValue + ChangeOrder + MajorDisbursement + ProjectDisbursement +
 		// Subconsultant, worked out on every save. A project whose budget was
 		// one figure, from before the parts, keeps it until a part is set.
@@ -82,6 +86,15 @@ namespace sma.plan
 				UpdatedAt = DateTime.UtcNow,
 			};
 		}
+	}
+
+	// A sales tax a project's new invoices start with: its name on the invoice
+	// ("GST") and its percentage of the subtotal (5 for 5%).
+	internal class ProjectTax
+	{
+		public string Label { get; set; }
+
+		public decimal Percent { get; set; }
 	}
 
 	// One item of a project's budget, such as a major disbursement: its type

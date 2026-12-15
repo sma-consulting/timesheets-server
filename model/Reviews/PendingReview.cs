@@ -59,6 +59,11 @@ namespace sma.plan
 
 		public string ApprovalNote { get; set; }
 
+		// At Approve: what the project's team did this month, in the PM's words,
+		// for the progress report. Kept through a send-back or un-approve, so
+		// the PM starts from it when they approve again.
+		public string WorkCompleted { get; set; }
+
 		// The draft invoice Approve created.
 		[BsonRepresentation(BsonType.ObjectId)]
 		public string InvoiceId { get; set; }

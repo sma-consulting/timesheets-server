@@ -27,12 +27,15 @@ namespace sma.plan
 		// one. Never set ENABLE_DEV_SEED in Azure.
 		public static bool Enabled() => Allowed(DatabaseSuffix);
 
+		// ENABLE_DEV_SEED is "true": a local setting, never set in Azure.
+		public static bool SeedOn() =>
+			string.Equals(Environment.GetEnvironmentVariable("ENABLE_DEV_SEED"), "true", StringComparison.OrdinalIgnoreCase);
+
 		// Whether a test database whose name ends in `suffix` may be emptied and
 		// filled: ENABLE_DEV_SEED on, and the database named so.
 		public static bool Allowed(string suffix)
 		{
-			return string.Equals(Environment.GetEnvironmentVariable("ENABLE_DEV_SEED"), "true", StringComparison.OrdinalIgnoreCase)
-				&& DatabaseName().EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
+			return SeedOn() && DatabaseName().EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
 		}
 
 		public static string DatabaseName()
@@ -43,16 +46,30 @@ namespace sma.plan
 		public static void Wipe() => Wipe(DatabaseSuffix);
 
 		// Empties every collection the test data fills, in a database Allowed
-		// with `suffix` - LOADTEST for the test data, HARVEST for the Harvest
-		// import. The collections - and their indexes - stay; holidays are left
-		// as they are.
+		// with `suffix`. The collections - and their indexes - stay; holidays are
+		// left as they are.
 		public static void Wipe(string suffix)
 		{
 			if (!Allowed(suffix))
 			{
 				throw new InvalidOperationException($"Test data is only ever written to a {suffix} database.");
 			}
+			ClearAll();
+		}
 
+		// The same, for the Harvest import: whatever the database's name, as
+		// long as ENABLE_DEV_SEED is on.
+		public static void WipeForImport()
+		{
+			if (!SeedOn())
+			{
+				throw new InvalidOperationException("The Harvest import needs ENABLE_DEV_SEED on.");
+			}
+			ClearAll();
+		}
+
+		private static void ClearAll()
+		{
 			Clear<User>();
 			Clear<TeamMember>();
 			Clear<Customer>();

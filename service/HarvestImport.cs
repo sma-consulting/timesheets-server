@@ -13,12 +13,12 @@ using System.Threading;
 
 namespace sma.plan
 {
-	// Imports the last two months from Harvest - from the Monday of the week
-	// holding the 1st of last month - into a test database, to see SMA's
-	// real data in the app. Dev only, and only ever into a database whose name
-	// ends in HARVEST, which it empties first - so it can be run again and
-	// again. Not the final migration: nothing remembers which Harvest record a
-	// record came from.
+	// Imports Harvest from Sep 1, 2025 - the month of the first invoice in
+	// SMA's Access export, so each of its invoices has its hours - into a
+	// database, to see SMA's real data in the app. Dev only (ENABLE_DEV_SEED
+	// on), into whichever database DATABASE_NAME names, which it empties first
+	// - so it can be run again and again. Not the final migration: nothing
+	// remembers which Harvest record a record came from.
 	//
 	// A Harvest client is either one job or a company with several:
 	//   Harvest client   [493] VLW Construction Phase  -> project, code 493
@@ -43,9 +43,7 @@ namespace sma.plan
 	// status, notes and budget.
 	internal static class HarvestImport
 	{
-		public const string DatabaseSuffix = "HARVEST";
-
-		public static bool Enabled() => DevSeed.Allowed(DatabaseSuffix);
+		public static bool Enabled() => DevSeed.SeedOn();
 
 		// The JSON file holding { "token": ..., "accountId": ... }. A local
 		// setting only - never set in Azure.
@@ -129,7 +127,6 @@ namespace sma.plan
 		// The jobs whose disbursement rate Access's job table set, which its
 		// invoices don't overrule.
 		private readonly HashSet<string> _rateFromAccessJob = new();
-		private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Today);
 		private readonly DateOnly _from;
 		private readonly List<string> _warnings = new();
 
@@ -175,10 +172,11 @@ namespace sma.plan
 			_http.DefaultRequestHeaders.UserAgent.ParseAdd("SMA-timesheets-import/1.0");
 			_callerEmail = (callerEmail ?? "").Trim().ToLowerInvariant();
 			_timeOff = timeOff;
-			// Two months, the current one so far - from the Monday of the week
-			// holding the 1st of last month, as Staff hours shows whole weeks.
-			DateOnly firstOfLast = new DateOnly(_today.Year, _today.Month, 1).AddMonths(-1);
-			_from = firstOfLast.AddDays(-(((int)firstOfLast.DayOfWeek + 6) % 7));
+			// From Sep 1, 2025 - the month of the first invoice in the Access
+			// export - to today: time, expenses and invoices alike, so every
+			// Access invoice is matched and has the hours it billed. A Monday,
+			// as Staff hours shows whole weeks.
+			_from = new DateOnly(2025, 9, 1);
 		}
 
 		public HarvestImportSummary Run()

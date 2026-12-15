@@ -115,7 +115,7 @@ namespace sma.plan
 		}
 
 
-		public bool Approve(string id, string by, DateTime at, ReviewChanges changes, string note, ReviewEvent happened)
+		public bool Approve(string id, string by, DateTime at, ReviewChanges changes, string note, string workCompleted, ReviewEvent happened)
 		{
 			if (!ObjectId.TryParse(id, out _))
 			{
@@ -129,6 +129,7 @@ namespace sma.plan
 				.Set(r => r.ApprovedAt, at)
 				.Set(r => r.ApprovalChanges, changes)
 				.Set(r => r.ApprovalNote, note)
+				.Set(r => r.WorkCompleted, workCompleted)
 				.Push(r => r.History, happened);
 			return DBCollection.UpdateOne(filter, update).MatchedCount > 0;
 		}

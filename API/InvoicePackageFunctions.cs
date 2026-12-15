@@ -237,8 +237,8 @@ namespace sma.plan
 		// Sets the package's sections from `value`: a list of { kind, included,
 		// templateId }, in PDF order. Each kind at most once; the $ info section
 		// is always there and included. A template must exist and be of the
-		// type its kind is laid out with; a kind without templates yet has
-		// none. Null when it's fine, otherwise why not.
+		// type its kind is laid out with. Null when it's fine, otherwise why
+		// not.
 		private ApiError SetSections(InvoicePackage package, JToken value)
 		{
 			if (value is not JArray list)
@@ -262,11 +262,7 @@ namespace sma.plan
 				templateId = string.IsNullOrEmpty(templateId) ? null : templateId;
 				if (templateId != null)
 				{
-					if (!InvoicePackageSection.TemplateTypes.TryGetValue(kind, out string type))
-					{
-						return Errors.InvoicePackages.SectionsInvalid;
-					}
-					if (_templateRepo.Find(templateId)?.Type != type)
+					if (_templateRepo.Find(templateId)?.Type != InvoicePackageSection.TemplateTypes[kind])
 					{
 						return Errors.InvoicePackages.TemplateNotFound;
 					}

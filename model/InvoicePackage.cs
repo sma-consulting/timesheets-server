@@ -45,14 +45,12 @@ namespace sma.plan
 		// The expense report and the receipts of the expenses billed.
 		public const string KindExpenses = "expenses";
 
-		// A later phase.
-		public const string KindOther = "other";
+		// Packages saved before "other" was removed may still hold an "other"
+		// section; the app leaves it out, and a save no longer accepts it.
+		public static readonly string[] Kinds = { KindInfo, KindDetails, KindProgress, KindExpenses };
 
-		public static readonly string[] Kinds = { KindInfo, KindDetails, KindProgress, KindExpenses, KindOther };
-
-		// The template type each kind is laid out with (PdfTemplate.Type).
-		// Kinds not listed have no templates yet, so their TemplateId stays
-		// null.
+		// The template type each kind is laid out with (PdfTemplate.Type):
+		// one for every kind in Kinds.
 		public static readonly Dictionary<string, string> TemplateTypes = new()
 		{
 			[KindInfo] = PdfTemplate.TypeInvoice,

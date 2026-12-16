@@ -112,7 +112,7 @@ namespace sma.plan
 				new("reviews.tooManyChanges", "Save at most 5000 changes at a time.");
 
 			public static readonly ApiError NotSendable =
-				new("reviews.notSendable", "Only an approved review whose invoice is still a draft can be sent back.");
+				new("reviews.notSendable", "Only an approved review whose invoice is a draft or cancelled can be sent back.");
 
 			public static readonly ApiError InvoiceIssued =
 				new("reviews.invoiceIssued", "Its invoice has been issued. Cancel the invoice first, then send it back.");

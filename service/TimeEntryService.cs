@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -15,6 +16,7 @@ namespace sma.plan
 		private IProjectTaskRepo _taskRepo;
 		private IProjectService _projectService;
 		private IInvoiceRepo _invoiceRepo;
+		private IPendingReviewRepo _reviewRepo;
 
 		public TimeEntryService(
 			ITimeEntryRepo repo,
@@ -23,7 +25,8 @@ namespace sma.plan
 			IProjectSubTaskRepo subTaskRepo,
 			IProjectTaskRepo taskRepo,
 			IProjectService projectService,
-			IInvoiceRepo invoiceRepo)
+			IInvoiceRepo invoiceRepo,
+			IPendingReviewRepo reviewRepo)
 		{
 			_repo = repo;
 			_securityService = securityService;
@@ -32,24 +35,27 @@ namespace sma.plan
 			_taskRepo = taskRepo;
 			_projectService = projectService;
 			_invoiceRepo = invoiceRepo;
+			_reviewRepo = reviewRepo;
 		}
 
 		// Time billed on an issued invoice is locked - for admins too - so the
 		// invoice always matches the hours behind it; so is time an admin locked
 		// by hand (see Lock). Returns why, or null when the entry may change.
-		// Cancelling the invoice, or unlocking, frees it.
+		// Cancelling the invoice, or unlocking, frees it. An open entry can't be
+		// changed into a month its project's review has approved either (see
+		// ApprovedMonthReason).
 		//
 		// `existing` is the entry as stored, already loaded by the caller: its
 		// Invoiced flag says whether it's billed (issuing and cancelling set it),
 		// so nothing more is read unless the
 		// change is refused - and then only the invoice's number and month.
 		//
-		// `changed` is the entry as an update would save it. A save that changes
-		// nothing a person edits goes through: the Week grid saves a cell every
-		// time it's left, edited or not.
+		// `changed` is the entry as an update would save it, after Validate. A
+		// save that changes nothing a person edits goes through: the Week grid
+		// saves a cell every time it's left, edited or not.
 		public string LockedReason(TimeEntry existing, TimeEntry changed = null)
 		{
-			if (existing == null || (!existing.Invoiced && existing.LockedAt == null))
+			if (existing == null)
 			{
 				return null;
 			}
@@ -62,6 +68,11 @@ namespace sma.plan
 				&& (existing.Notes ?? "") == (changed.Notes ?? ""))
 			{
 				return null;
+			}
+
+			if (!existing.Invoiced && existing.LockedAt == null)
+			{
+				return changed == null ? null : ApprovedMonthReason(changed);
 			}
 
 			if (existing.Invoiced)
@@ -79,6 +90,26 @@ namespace sma.plan
 			return string.Format(
 				"This time was locked by an admin on {0}, so it can't be changed. An admin can unlock it on Staff hours.",
 				existing.LockedAt.Value.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture));
+		}
+
+		// Approving a project's month locks the time in it (ReviewFunctions), but
+		// only the entries there then - so time added to it later, or moved into
+		// it, is refused here, for admins too, until the PM un-approves it.
+		// Returns why, or null. `entry` is as it would be saved, after Validate
+		// has filled in its project. One count of the review, on its index.
+		public string ApprovedMonthReason(TimeEntry entry)
+		{
+			if (entry == null || string.IsNullOrWhiteSpace(entry.ProjectId) || entry.Date == default)
+			{
+				return null;
+			}
+			if (!_reviewRepo.IsApproved(entry.ProjectId, entry.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture)))
+			{
+				return null;
+			}
+			return string.Format(
+				"{0} has been approved for this project, so time can't be added to it. Ask the project's PM to un-approve the month first.",
+				entry.Date.ToString("MMMM yyyy", CultureInfo.InvariantCulture));
 		}
 
 		// Locks - or, with `locked` false, unlocks - the time between two days,

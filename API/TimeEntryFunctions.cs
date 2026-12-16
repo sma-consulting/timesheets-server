@@ -42,6 +42,13 @@ namespace sma.plan
 				return NotAssigned();
 			}
 
+			// After Validate, which fills in the project from the sub-task.
+			string closed = _timeEntryService.ApprovedMonthReason(timeEntry);
+			if (closed != null)
+			{
+				return Invalid(closed);
+			}
+
 			return Ok(
 				() => _timeEntryService.Create(timeEntry),
 				(t) => new

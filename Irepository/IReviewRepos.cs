@@ -32,6 +32,10 @@ namespace sma.plan
 		// history or counted entries.
 		List<PendingReview> ApprovedForProjects(IEnumerable<string> projectIds, string fromMonth, string beforeMonth);
 
+		// Whether the project's review for the month ("2026-11") is approved -
+		// its month locked. Counted up to one, on the project+month index.
+		bool IsApproved(string projectId, string month);
+
 		// Whether any of the projects has an approved review for a month before
 		// `beforeMonth` - counted up to one.
 		bool AnyApprovedBefore(IEnumerable<string> projectIds, string beforeMonth);

@@ -383,12 +383,12 @@ namespace sma.plan
 
 		private const int MaxBillableChanges = 5000;
 
-		// An admin's Send back to PM, from the draft invoice a PM's Approve made:
-		// { note: what to look at again }. While that invoice is still a draft,
-		// the review is waiting for its PM again, with the note; the project's
-		// month is unlocked so time and ticks can change; and the draft is
-		// deleted - the PM's next Approve makes a fresh one. An issued invoice
-		// has to be cancelled first. Admins.
+		// An admin's Send back to PM, from the invoice a PM's Approve made:
+		// { note: what to look at again }. The review is waiting for its PM
+		// again, with the note; the project's month is unlocked so time and
+		// ticks can change; and a draft is deleted - the PM's next Approve makes
+		// a fresh one. An issued invoice has to be cancelled first, and then
+		// stays on record as cancelled. Admins.
 		[Allow(Role.Admin)]
 		[Function("SendBackReview")]
 		public async Task<IActionResult> RunSendBackReview(
@@ -412,10 +412,13 @@ namespace sma.plan
 				return Invalid(Errors.Reviews.NotSendable);
 			}
 			Invoice invoice = _invoiceRepo.Find(review.InvoiceId);
-			if (invoice != null && (invoice.Issued || invoice.Cancelled))
+			// Issued and still out: cancel it first. Once cancelled it stays on
+			// record, and the month can go back to the PM to be billed again.
+			if (invoice != null && invoice.Issued && !invoice.Cancelled)
 			{
 				return Invalid(Errors.Reviews.InvoiceIssued);
 			}
+			bool draft = invoice != null && !invoice.Issued;
 			DateOnly from = DateOnly.ParseExact(review.Month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
 			DateOnly to = from.AddMonths(1).AddDays(-1);
 
@@ -432,7 +435,7 @@ namespace sma.plan
 					}
 					review.History?.Add(sentBack);
 					_timeEntryService.Lock(null, review.ProjectId, from, to, false);
-					if (invoice != null)
+					if (draft)
 					{
 						_invoiceRepo.Delete(invoice.Id);
 					}

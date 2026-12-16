@@ -60,6 +60,18 @@ namespace sma.plan
 				.ToList();
 		}
 
+		public bool IsApproved(string projectId, string month)
+		{
+			if (!ObjectId.TryParse(projectId, out _))
+			{
+				return false;
+			}
+			var f = Builders<PendingReview>.Filter;
+			return DBCollection.CountDocuments(
+				f.Eq(r => r.ProjectId, projectId) & f.Eq(r => r.Month, month) & f.Eq(r => r.Status, PendingReview.StatusApproved),
+				new CountOptions { Limit = 1 }) > 0;
+		}
+
 		public bool AnyApprovedBefore(IEnumerable<string> projectIds, string beforeMonth)
 		{
 			List<string> ids = (projectIds ?? Enumerable.Empty<string>()).Where(id => ObjectId.TryParse(id, out _)).ToList();

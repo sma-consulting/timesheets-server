@@ -359,6 +359,11 @@ namespace sma.plan
             {
                 return NotOnTeam;
             }
+            string closed = _timeEntryService.ApprovedMonthReason(entry);
+            if (closed != null)
+            {
+                return closed;
+            }
 
             TimeEntry saved = _timeEntryService.Create(entry);
             return $"Logged {HoursText(saved.Hours)}h on {Describe(saved, WorkNames(saved))} for {DayText(saved.Date)} (entry id {saved.Id}).";

@@ -15,6 +15,9 @@ namespace sma.plan
 	{
 		// Values that may appear in Privileges.
 		public const string AdminPrivilege = "admin";
+		// Always shows Projects and Reviews in the menu. Grants nothing else:
+		// what a PM sees still comes from the projects they're PM of.
+		public const string ProjectManagerPrivilege = "pm";
 
 		public string Email { get; set; }
 

@@ -10,5 +10,6 @@ namespace sma.plan
 	{
 		TeamMember ResolveOrCreate(string email);
 		bool IsAdmin(string email);
+		bool IsProjectManager(string email);
 	}
 }

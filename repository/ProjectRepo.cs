@@ -50,6 +50,21 @@ namespace sma.plan
 			return DBCollection.Find(filter).Project<Project>(IdOnly).ToList().Select(p => p.Id).ToHashSet();
 		}
 
+		public List<Project> GetLabels(IEnumerable<string> ids)
+		{
+			return FieldsOf(ids, Builders<Project>.Projection
+				.Include(p => p.Name)
+				.Include(p => p.FundingCode)
+				.Include(p => p.CustomerId)
+				.Include(p => p.ProjectType));
+		}
+
+		public HashSet<string> NonBillableIds()
+		{
+			var filter = Builders<Project>.Filter.Eq(p => p.ProjectType, Project.TypeNonBillable);
+			return DBCollection.Find(filter).Project<Project>(IdOnly).ToList().Select(p => p.Id).ToHashSet();
+		}
+
 		public long CountByCustomer(string customerId)
 		{
 			var filter = Builders<Project>.Filter.In(p => p.CustomerId, ValidIds(new[] { customerId }));

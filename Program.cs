@@ -12,6 +12,13 @@ using sma.plan;
 var host = new HostBuilder()
 	.ConfigureFunctionsWebApplication(worker =>
 	{
+		// When it's on, database logging wraps everything, so even the checks'
+		// own reads are logged with the call (see DbLog).
+		if (DbLog.Enabled)
+		{
+			worker.UseMiddleware<DbLogMiddleware>();
+		}
+
 		// In this order: hand each call's HTTP request to SecurityService,
 		// then refuse it unless the function's [Allow] role is met.
 		worker.UseMiddleware<RequestContextMiddleware>();
@@ -49,34 +56,24 @@ var host = new HostBuilder()
 		services.AddSingleton<IPdfTemplateRepo, PdfTemplateRepo>();
 		services.AddSingleton<IInvoicePackageRepo, InvoicePackageRepo>();
 
-		// Receipt files. Locally a connection string (Azurite) or the storage
-		// URL with your own Azure login; in Azure the account URL plus the
-		// Function App's managed identity, so no key is stored anywhere.
+		// Receipt files (see StorageService below).
 		services.AddSingleton(sp =>
 		{
-			string connection = Environment.GetEnvironmentVariable("RECEIPT_STORAGE_CONNECTION");
-			string url = Environment.GetEnvironmentVariable("RECEIPT_STORAGE_URL");
 			string container = Environment.GetEnvironmentVariable("RECEIPT_CONTAINER_NAME") ?? "expense-receipts";
 
-			BlobServiceClient service;
-			if (!string.IsNullOrWhiteSpace(connection))
-			{
-				service = new BlobServiceClient(connection);
-			}
-			else if (!string.IsNullOrWhiteSpace(url))
-			{
-				service = new BlobServiceClient(new Uri(url), new DefaultAzureCredential());
-			}
-			else
-			{
-				throw new InvalidOperationException(
-					"Set RECEIPT_STORAGE_CONNECTION or RECEIPT_STORAGE_URL so receipts can be stored.");
-			}
-
-			BlobContainerClient client = service.GetBlobContainerClient(container);
+			BlobContainerClient client = StorageService().GetBlobContainerClient(container);
 			client.CreateIfNotExists(); // private by default
 			return client;
 		});
+
+		// Database logs, in their own container of the same storage account.
+		if (DbLog.Enabled)
+		{
+			services.AddHostedService(sp => new DbLogWriter(
+				() => StorageService().GetBlobContainerClient(
+					Environment.GetEnvironmentVariable("DB_LOG_CONTAINER") ?? "db-logs"),
+				sp.GetRequiredService<ILogger<DbLogWriter>>()));
+		}
 
 		// service definitions
 		// Scoped, not transient: one per request, shared by the middleware and
@@ -152,3 +149,24 @@ _ = Task.Run(() =>
 });
 
 host.Run();
+
+// The storage account for receipts and database logs. Locally a connection
+// string (Azurite) or the storage URL with your own Azure login; in Azure the
+// account URL plus the Function App's managed identity, so no key is stored
+// anywhere.
+static BlobServiceClient StorageService()
+{
+	string connection = Environment.GetEnvironmentVariable("RECEIPT_STORAGE_CONNECTION");
+	string url = Environment.GetEnvironmentVariable("RECEIPT_STORAGE_URL");
+
+	if (!string.IsNullOrWhiteSpace(connection))
+	{
+		return new BlobServiceClient(connection);
+	}
+	if (!string.IsNullOrWhiteSpace(url))
+	{
+		return new BlobServiceClient(new Uri(url), new DefaultAzureCredential());
+	}
+	throw new InvalidOperationException(
+		"Set RECEIPT_STORAGE_CONNECTION or RECEIPT_STORAGE_URL so receipts can be stored.");
+}

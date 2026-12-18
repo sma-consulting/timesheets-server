@@ -17,6 +17,7 @@ namespace sma.plan
 		private ITeamMemberRepo _teamMemberRepo;
 		private IProjectRoleRepo _roleRepo;
 		private IInvoicePackageRepo _packageRepo;
+		private IUserRepo _userRepo;
 
 		public ProjectService(
 			IProjectRepo repo,
@@ -24,7 +25,8 @@ namespace sma.plan
 			IProjectAssignmentRepo assignmentRepo,
 			ITeamMemberRepo teamMemberRepo,
 			IProjectRoleRepo roleRepo,
-			IInvoicePackageRepo packageRepo)
+			IInvoicePackageRepo packageRepo,
+			IUserRepo userRepo)
 		{
 			_repo = repo;
 			_securityService = securityService;
@@ -32,6 +34,7 @@ namespace sma.plan
 			_teamMemberRepo = teamMemberRepo;
 			_roleRepo = roleRepo;
 			_packageRepo = packageRepo;
+			_userRepo = userRepo;
 		}
 
 		// Visibility is project-level even though assignments are made against
@@ -208,6 +211,9 @@ namespace sma.plan
 		// their billing rate, so it isn't changed behind the admin's back.
 		// Replacing the PM doesn't take the old one off the team either - time
 		// they've logged still needs their role to be priced.
+		//
+		// They also get the "pm" privilege, which keeps Projects and Reviews in
+		// their menu. It stays if they're replaced as PM later.
 		public void AddManagerToTeam(Project project)
 		{
 			string managerId = project?.ProjectManagerId;
@@ -217,9 +223,14 @@ namespace sma.plan
 			}
 			// Also skips the "Select project manager..." placeholder, which
 			// isn't a real person.
-			if (!_teamMemberRepo.Exists(managerId))
+			TeamMember manager = _teamMemberRepo.FindUserId(managerId);
+			if (manager == null)
 			{
 				return;
+			}
+			if (!string.IsNullOrWhiteSpace(manager.UserId))
+			{
+				_userRepo.AddPrivilege(manager.UserId, User.ProjectManagerPrivilege);
 			}
 			if (_assignmentRepo.GetByProject(project.Id).Any(a => a.TeamMemberId == managerId))
 			{

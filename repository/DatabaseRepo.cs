@@ -91,6 +91,18 @@ namespace sma.plan
                 .ToList();
         }
 
+        // The documents with these ids with only `fields` (and the id) read - for
+        // names and labels, rather than whole documents.
+        protected List<T> FieldsOf(IEnumerable<string> ids, ProjectionDefinition<T> fields)
+        {
+            List<string> valid = ValidIds(ids).Distinct().ToList();
+            if (valid.Count == 0)
+            {
+                return new List<T>();
+            }
+            return DBCollection.Find(Builders<T>.Filter.In(d => d.Id, valid)).Project<T>(fields).ToList();
+        }
+
         // Past this many months a range is narrowed by year only (see DateBetween).
         private const int MaxMonthsInDateFilter = 24;
 

@@ -18,7 +18,14 @@ namespace sma.plan
             var connectionString = System.Environment.GetEnvironmentVariable("DATABASE_CONNECTION", EnvironmentVariableTarget.Process);
             var connectionDB = System.Environment.GetEnvironmentVariable("DATABASE_NAME", EnvironmentVariableTarget.Process);
 
-            var mongoClient = new MongoClient(connectionString);
+            var settings = MongoClientSettings.FromConnectionString(connectionString);
+            if (DbLog.Enabled)
+            {
+                // Every read and write, with its data, to Blob Storage (see DbLog).
+                settings.ClusterConfigurator = DbLog.Subscribe;
+            }
+
+            var mongoClient = new MongoClient(settings);
             database = (MongoDatabaseBase)mongoClient.GetDatabase(connectionDB);
         }
 

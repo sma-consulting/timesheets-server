@@ -75,6 +75,21 @@ namespace sma.plan
 				user.Privileges.Contains(User.AdminPrivilege);
 		}
 
+		// Has the "pm" privilege. Compared case-insensitively, as privileges
+		// are typed into Mongo by hand.
+		public bool IsProjectManager(string email)
+		{
+			if (string.IsNullOrWhiteSpace(email))
+			{
+				return false;
+			}
+
+			User user = _userRepo.GetByEmail(email.Trim());
+			return user?.Privileges != null &&
+				user.Privileges.Any(p =>
+					string.Equals(p?.Trim(), User.ProjectManagerPrivilege, StringComparison.OrdinalIgnoreCase));
+		}
+
 		// "farhan.naim@example.com" -> "Farhan Naim"
 		private string NameFromEmail(string email)
 		{

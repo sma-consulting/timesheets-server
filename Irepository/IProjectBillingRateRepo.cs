@@ -14,6 +14,9 @@ namespace sma.plan
 		// A rate list's rows; with `teamMemberIds`, only those people's.
 		List<ProjectBillingRate> GetByList(string rateListId, IEnumerable<string> teamMemberIds = null);
 
+		// One person's rows on every list.
+		List<ProjectBillingRate> GetByTeamMember(string teamMemberId);
+
 		// Several lists' rows, in one read.
 		List<ProjectBillingRate> GetByLists(IEnumerable<string> rateListIds);
 

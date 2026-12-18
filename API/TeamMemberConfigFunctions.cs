@@ -35,6 +35,10 @@ namespace sma.plan
 		{
 			TeamMember teamMember = JsonConvert.DeserializeObject<TeamMember>(
 				await new StreamReader(req.Body).ReadToEndAsync());
+			if (teamMember.WeeklyCapacity < 0 || teamMember.WeeklyCapacity > TeamMember.MaxWeeklyCapacity)
+			{
+				return Invalid(Errors.TeamMembers.CapacityInvalid);
+			}
 
             return Ok(
                 () => _teamMemberService.Create(teamMember),
@@ -81,6 +85,10 @@ namespace sma.plan
             TeamMember teamMember = JsonConvert.DeserializeObject<TeamMember>(
                 await new StreamReader(req.Body).ReadToEndAsync());
             teamMember.Id = id;
+            if (teamMember.WeeklyCapacity < 0 || teamMember.WeeklyCapacity > TeamMember.MaxWeeklyCapacity)
+            {
+                return Invalid(Errors.TeamMembers.CapacityInvalid);
+            }
 
             return Ok(
                 () => _teamMemberService.Update(teamMember),

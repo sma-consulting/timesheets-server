@@ -16,6 +16,11 @@ namespace sma.plan
 			return DBCollection.Find(filter).SortBy(t => t.Id).ToList();
 		}
 
+		public List<ProjectTask> GetNames(IEnumerable<string> ids)
+		{
+			return FieldsOf(ids, Builders<ProjectTask>.Projection.Include(t => t.Name));
+		}
+
 		public List<ProjectTask> GetByProjects(IEnumerable<string> projectIds)
 		{
 			var filter = Builders<ProjectTask>.Filter.In(t => t.ProjectId, ValidIds(projectIds));

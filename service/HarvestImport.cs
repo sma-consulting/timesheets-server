@@ -13,8 +13,7 @@ using System.Threading;
 
 namespace sma.plan
 {
-	// Imports Harvest from Sep 1, 2025 - the month of the first invoice in
-	// SMA's Access export, so each of its invoices has its hours - into a
+	// Imports about the last five years of Harvest (from Jan 3, 2022) into a
 	// database, to see SMA's real data in the app. Dev only (ENABLE_DEV_SEED
 	// on), into whichever database DATABASE_NAME names, which it empties first
 	// - so it can be run again and again. Not the final migration: nothing
@@ -172,11 +171,11 @@ namespace sma.plan
 			_http.DefaultRequestHeaders.UserAgent.ParseAdd("SMA-timesheets-import/1.0");
 			_callerEmail = (callerEmail ?? "").Trim().ToLowerInvariant();
 			_timeOff = timeOff;
-			// From Sep 1, 2025 - the month of the first invoice in the Access
-			// export - to today: time, expenses and invoices alike, so every
-			// Access invoice is matched and has the hours it billed. A Monday,
-			// as Staff hours shows whole weeks.
-			_from = new DateOnly(2025, 9, 1);
+			// About the last five years - from Mon Jan 3, 2022 to today: time,
+			// expenses and invoices alike. A Monday, as Staff hours shows whole
+			// weeks. Access's export starts Sep 2025, so it overrules Harvest
+			// from then; invoices before it count as paid (see AccessExport).
+			_from = new DateOnly(2022, 1, 3);
 		}
 
 		public HarvestImportSummary Run()
@@ -279,6 +278,7 @@ namespace sma.plan
 						active ? null : "Inactive in Harvest",
 					}.Where(x => x != null)),
 					PercentAvailable = active ? 100 : 0,
+					WeeklyCapacity = CapacityOf(u),
 				};
 
 				if (active && email.Length > 0)
@@ -1749,6 +1749,19 @@ namespace sma.plan
 			e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
 		private static long Long(JsonElement e, string name) => e.GetProperty(name).GetInt64();
+
+		// A Harvest user's weekly_capacity is in seconds (144000 = 40 hours).
+		// Missing or out of range: the default, 40.
+		private static decimal CapacityOf(JsonElement user)
+		{
+			decimal? seconds = DecOrNull(user, "weekly_capacity");
+			if (seconds == null)
+			{
+				return TeamMember.DefaultWeeklyCapacity;
+			}
+			decimal hours = Math.Round(seconds.Value / 3600m, 2);
+			return hours >= 0 && hours <= TeamMember.MaxWeeklyCapacity ? hours : TeamMember.DefaultWeeklyCapacity;
+		}
 
 		// The id of a nested object: e.g. "project": { "id": 123, ... }.
 		private static long IdOf(JsonElement e, string name) =>

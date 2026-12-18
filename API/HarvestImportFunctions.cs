@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace sma.plan
 {
-	// Imports Harvest from Sep 1, 2025 - see HarvestImport - into whichever
+	// Imports Harvest from Jan 3, 2022 - see HarvestImport - into whichever
 	// database DATABASE_NAME names, emptying it first. Only with
 	// ENABLE_DEV_SEED on and HARVEST_TOKEN_FILE set, which are local settings. With ACCESS_EXPORT_FOLDER set too, Access's tables
 	// overrule Harvest's. Open to anyone signed in there: a fresh database has

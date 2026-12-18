@@ -27,6 +27,16 @@ namespace sma.plan
 			return DBCollection.Find(filter).ToList();
 		}
 
+		public HashSet<string> ProjectIdsOf(string teamMemberId)
+		{
+			var filter = Builders<ProjectAssignment>.Filter.In(a => a.TeamMemberId, ValidIds(new[] { teamMemberId }));
+			var projectOnly = Builders<ProjectAssignment>.Projection.Include(a => a.ProjectId);
+			return DBCollection.Find(filter).Project<ProjectAssignment>(projectOnly).ToList()
+				.Select(a => a.ProjectId)
+				.Where(id => id != null)
+				.ToHashSet();
+		}
+
 		public long CountByRole(string projectRoleId)
 		{
 			var filter = Builders<ProjectAssignment>.Filter.In(a => a.ProjectRoleId, ValidIds(new[] { projectRoleId }));

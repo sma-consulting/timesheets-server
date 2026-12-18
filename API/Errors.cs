@@ -209,6 +209,24 @@ namespace sma.plan
 				new("holidays.notFound", "That holiday no longer exists.");
 		}
 
+		internal static class TeamMembers
+		{
+			public static readonly ApiError CapacityInvalid =
+				new("teamMembers.capacityInvalid", $"Capacity is hours a week: from 0 to {TeamMember.MaxWeeklyCapacity}.", new { max = TeamMember.MaxWeeklyCapacity });
+
+			public static readonly ApiError NotFound =
+				new("teamMembers.notFound", "That team member no longer exists.");
+
+			public static readonly ApiError NoLogin =
+				new("teamMembers.noLogin", "This person has never signed in, so they have no permissions to change.");
+
+			public static readonly ApiError OwnAdmin =
+				new("teamMembers.ownAdmin", "You can't take away your own administrator access. Ask another admin.");
+
+			public static readonly ApiError PermissionsInvalid =
+				new("teamMembers.permissionsInvalid", "Send admin and projectManager, each true or false.");
+		}
+
 		internal static class StaffHours
 		{
 			public static readonly ApiError RangeRequired =

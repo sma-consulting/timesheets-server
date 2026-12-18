@@ -1,4 +1,5 @@
-﻿using MongoDB.Driver;
+﻿using MongoDB.Bson;
+using MongoDB.Driver;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,6 +14,17 @@ namespace sma.plan
 		{
 			var filter = Builders<TeamMember>.Filter.Eq(t => t.UserId, userId);
 			return DBCollection.Find(filter).FirstOrDefault();
+		}
+
+		public TeamMember FindUserId(string id)
+		{
+			if (!ObjectId.TryParse(id, out _))
+			{
+				return null;
+			}
+			return DBCollection.Find(t => t.Id == id)
+				.Project<TeamMember>(Builders<TeamMember>.Projection.Include(t => t.UserId))
+				.FirstOrDefault();
 		}
 
 		public List<TeamMember> GetByIds(IEnumerable<string> ids)

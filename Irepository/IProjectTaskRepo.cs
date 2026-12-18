@@ -18,6 +18,9 @@ namespace sma.plan
 		// The tasks with these ids.
 		List<ProjectTask> GetByIds(IEnumerable<string> ids);
 
+		// The same tasks with only their name read.
+		List<ProjectTask> GetNames(IEnumerable<string> ids);
+
 		// The tasks on any of the projects.
 		List<ProjectTask> GetByProjects(IEnumerable<string> projectIds);
 	}

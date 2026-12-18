@@ -62,6 +62,7 @@ namespace sma.plan
 				{
 					teamMember = t,
 					isAdmin = testRole != null ? _securityService.IsCurrentUserAdmin() : _userService.IsAdmin(email),
+					isProjectManager = IsProjectManager(email, testRole),
 					roleSwitch = _securityService.RoleSwitchEnabled(),
 					testRole,
 					// Whether the app offers to load test data, and into which database.
@@ -94,11 +95,19 @@ namespace sma.plan
 				{
 					teamMember = t,
 					isAdmin = testRole != null ? testRole == SandboxRoles.Admin : _userService.IsAdmin(login.Email),
+					isProjectManager = IsProjectManager(login.Email, testRole),
 					roleSwitch = _securityService.RoleSwitchEnabled(),
 					testRole,
 					devSeed = DevSeed.Enabled(),
 					devSeedDatabase = DevSeed.Enabled() ? DevSeed.DatabaseName() : null,
 				});
+		}
+
+		// The "pm" privilege, which only keeps Projects and Reviews in the menu.
+		// Testing as "PM" on the sandbox has it; testing as anything else doesn't.
+		private bool IsProjectManager(string email, string testRole)
+		{
+			return testRole != null ? testRole == SandboxRoles.ProjectManager : _userService.IsProjectManager(email);
 		}
 
 		// Admin-only: User carries IsAdmin, so this is the privilege table - anyone

@@ -23,5 +23,12 @@ namespace sma.plan
 		public List<string> AssignedRoles { get; set; } = new List<string>();
 
 		public int PercentAvailable { get; set; }
+
+		// The hours a week they're available to work, as Harvest's "capacity":
+		// 40 unless set otherwise. Anyone saved before it existed reads as 40.
+		public decimal WeeklyCapacity { get; set; } = DefaultWeeklyCapacity;
+
+		public const decimal DefaultWeeklyCapacity = 40m;
+		public const decimal MaxWeeklyCapacity = 168m;
 	}
 }

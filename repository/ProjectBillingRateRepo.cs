@@ -18,6 +18,12 @@ namespace sma.plan
 			return DBCollection.Find(filter).ToList();
 		}
 
+		public List<ProjectBillingRate> GetByTeamMember(string teamMemberId)
+		{
+			var filter = Builders<ProjectBillingRate>.Filter.In(r => r.TeamMemberId, ValidIds(new[] { teamMemberId }));
+			return DBCollection.Find(filter).ToList();
+		}
+
 		public List<ProjectBillingRate> GetByLists(IEnumerable<string> rateListIds)
 		{
 			var filter = Builders<ProjectBillingRate>.Filter.In(r => r.RateListId, ValidIds(rateListIds));

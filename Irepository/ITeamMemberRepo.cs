@@ -19,6 +19,10 @@ namespace sma.plan
 		// Whether a team member with the id exists.
 		bool Exists(string id);
 
+		// The team member with only their id and user id (null when they have
+		// no sign-in), or null when there's no such team member.
+		TeamMember FindUserId(string id);
+
 		// The team members with these ids.
 		List<TeamMember> GetByIds(IEnumerable<string> ids);
 

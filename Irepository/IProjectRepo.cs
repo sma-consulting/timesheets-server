@@ -31,6 +31,14 @@ namespace sma.plan
 		// co-PM. Only the ids are read.
 		HashSet<string> IdsLedBy(string teamMemberId);
 
+		// The projects with these ids, with only their name, code, customer and
+		// type read.
+		List<Project> GetLabels(IEnumerable<string> ids);
+
+		// The ids of the non-billable projects (ProjectType NonBillable). Only
+		// the ids are read.
+		HashSet<string> NonBillableIds();
+
 		// How many projects belong to the customer.
 		long CountByCustomer(string customerId);
 

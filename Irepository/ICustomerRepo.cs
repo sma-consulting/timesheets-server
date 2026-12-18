@@ -18,6 +18,9 @@ namespace sma.plan
 		// their id and name.
 		List<Customer> FindByName(string text);
 
+		// The customers with these ids, with only their name read.
+		List<Customer> GetNames(IEnumerable<string> ids);
+
 		// The customer with this name, ignoring case and spaces at either end;
 		// null if there's none.
 		Customer GetByName(string name);

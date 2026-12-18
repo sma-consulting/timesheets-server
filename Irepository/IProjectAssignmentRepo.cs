@@ -16,6 +16,10 @@ namespace sma.plan
 		List<ProjectAssignment> GetByProjects(IEnumerable<string> projectIds);
 		List<ProjectAssignment> GetByTeamMember(string teamMemberId);
 
+		// The ids of the projects the team member is assigned to. Only the
+		// project ids are read.
+		HashSet<string> ProjectIdsOf(string teamMemberId);
+
 		// How many assignments are in the role.
 		long CountByRole(string projectRoleId);
 

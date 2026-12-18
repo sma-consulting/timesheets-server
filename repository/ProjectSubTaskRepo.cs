@@ -16,6 +16,12 @@ namespace sma.plan
 			return DBCollection.Find(filter).SortBy(s => s.Id).ToList();
 		}
 
+		// Billable read too: a sub-task saved without it reads as billable.
+		public List<ProjectSubTask> GetNames(IEnumerable<string> ids)
+		{
+			return FieldsOf(ids, Builders<ProjectSubTask>.Projection.Include(s => s.Name).Include(s => s.Billable));
+		}
+
 		public List<ProjectSubTask> GetByTask(string projectTaskId)
 		{
 			var filter = Builders<ProjectSubTask>.Filter.In(s => s.ProjectTaskId, ValidIds(new[] { projectTaskId }));
@@ -29,6 +35,14 @@ namespace sma.plan
 			var filter = Builders<ProjectSubTask>.Filter.In(s => s.ProjectId, ValidIds(projectIds))
 				| Builders<ProjectSubTask>.Filter.In(s => s.ProjectTaskId, ValidIds(projectTaskIds));
 			return DBCollection.Find(filter).SortBy(s => s.Id).ToList();
+		}
+
+		// Only explicit false: a sub-task saved without Billable is billable.
+		public HashSet<string> NonBillableIds()
+		{
+			var filter = Builders<ProjectSubTask>.Filter.Eq(s => s.Billable, false);
+			var idOnly = Builders<ProjectSubTask>.Projection.Include(s => s.Id);
+			return DBCollection.Find(filter).Project<ProjectSubTask>(idOnly).ToList().Select(s => s.Id).ToHashSet();
 		}
 
 		public List<ProjectSubTask> GetTimeOff()
